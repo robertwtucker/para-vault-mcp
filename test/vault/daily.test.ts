@@ -5,6 +5,8 @@ import {
   appendToSection,
   prependToSectionList,
   inboxStatus,
+  findSectionHeading,
+  hasSectionHeading,
 } from "../../src/vault/daily.js";
 import { DEFAULT_CONFIG } from "../../src/vault/config.js";
 import { makeTmpVault } from "../helpers/tmp-vault.js";
@@ -534,5 +536,22 @@ describe("readBodyBounded", () => {
     expect(env!.content).toBe("");
     expect(env!.truncated).toBe(false);
     expect(env!.error).toBeTruthy();
+  });
+});
+
+describe("findSectionHeading", () => {
+  const note = "# Title\n\n## Captures\n- a\n\n## Work Log\n";
+
+  it("returns the index of the section's heading", () => {
+    expect(findSectionHeading(note, "Work Log")).toBe(note.indexOf("## Work Log"));
+  });
+
+  it("returns -1 when the heading is absent", () => {
+    expect(findSectionHeading(note, "End-of-Day Check")).toBe(-1);
+  });
+
+  it("backs hasSectionHeading", () => {
+    expect(hasSectionHeading(note, "Captures")).toBe(true);
+    expect(hasSectionHeading(note, "End-of-Day Check")).toBe(false);
   });
 });
