@@ -293,7 +293,11 @@ function stringField(obj: unknown, key: string): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-const trimSlashes = (s: string) => s.replace(/^\/+|\/+$/g, "");
+/** Vault-relative path in canonical form: no `./`, no leading/trailing `/`; "" is the vault root. */
+function normalizeVaultRelative(s: string): string {
+  const trimmed = path.posix.normalize(s).replace(/^\/+|\/+$/g, "");
+  return trimmed === "." ? "" : trimmed;
+}
 
 /**
  * Read-only drift check against Obsidian's own Daily Notes settings. The
@@ -316,13 +320,13 @@ export async function checkObsidianDailyNotes(
     results.push({ status: "info", label: `could not parse ${settingsFile}; Obsidian Daily Notes settings not compared` });
   } else {
     // Obsidian writes "" (or omits the key) for "vault root" and "default format".
-    const folder = trimSlashes(stringField(settings.value, "folder") ?? "");
+    const folder = normalizeVaultRelative(stringField(settings.value, "folder") ?? "");
     const format = stringField(settings.value, "format") || OBSIDIAN_DEFAULT_FORMAT;
     const rawTemplate = stringField(settings.value, "template");
 
     if (config === undefined) {
       results.push(skippedForConfig("Obsidian daily-notes folder"));
-    } else if (folder !== trimSlashes(config.dailyNotesFolder)) {
+    } else if (folder !== normalizeVaultRelative(config.dailyNotesFolder)) {
       results.push({
         status: "warn",
         label: `Obsidian Daily Notes folder is "${folder || "(vault root)"}" but this server writes to "${config.dailyNotesFolder}"`,
@@ -335,7 +339,9 @@ export async function checkObsidianDailyNotes(
       });
     }
     if (rawTemplate) {
-      const template = trimSlashes(rawTemplate.endsWith(".md") ? rawTemplate : `${rawTemplate}.md`);
+      // Normalize before adding .md, so "Templates/Daily Note/" doesn't become ".../.md".
+      const normalized = normalizeVaultRelative(rawTemplate);
+      const template = normalized.endsWith(".md") ? normalized : `${normalized}.md`;
       if (template !== TEMPLATE_RELATIVE_PATH) {
         results.push({
           status: "warn",

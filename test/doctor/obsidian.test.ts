@@ -35,6 +35,13 @@ describe("checkObsidianDailyNotes", () => {
     expect(await statuses()).toEqual(["pass"]);
   });
 
+  it("normalizes a template with a trailing slash or ./ prefix before adding .md", async () => {
+    writeObsidian("daily-notes.json", JSON.stringify({ folder: "0-Inbox/Daily", template: "Templates/Daily Note/" }));
+    expect(await statuses()).toEqual(["pass"]);
+    writeObsidian("daily-notes.json", JSON.stringify({ folder: "./0-Inbox/Daily", template: "./Templates/Daily Note" }));
+    expect(await statuses()).toEqual(["pass"]);
+  });
+
   it("warns once per mismatched setting, showing Obsidian's value", async () => {
     writeObsidian("daily-notes.json", JSON.stringify({ folder: "Journal", format: "YYYY/MM/DD", template: "tpl/Day" }));
     const results = await checkObsidianDailyNotes(vault.path, DEFAULT_CONFIG);
