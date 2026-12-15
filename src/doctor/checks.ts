@@ -26,14 +26,25 @@ export function checkVaultPath(inspection: VaultPathInspection): CheckResult[] {
     ];
   }
   const { raw, resolved, form } = inspection;
+  // Path values in failure labels go through JSON.stringify so stray quotes
+  // and leading/trailing whitespace are visible.
+  if (/^["']/.test(raw)) {
+    return [
+      {
+        status: "fail",
+        label: `OBSIDIAN_VAULT_PATH is wrapped in quotes: ${JSON.stringify(raw)}`,
+        fix: "remove the surrounding quotes; in JSON config the quotes belong to the string, not the path",
+      },
+    ];
+  }
   // A relative value resolves against whatever directory the MCP client
   // launches from, so it fails even when it happens to resolve here.
   if (form === "relative") {
     return [
       {
         status: "fail",
-        label: `OBSIDIAN_VAULT_PATH is relative: ${raw}`,
-        fix: "use an absolute path, e.g. /Users/you/vault (no surrounding quotes)",
+        label: `OBSIDIAN_VAULT_PATH is relative: ${JSON.stringify(raw)}`,
+        fix: "use an absolute path, e.g. /Users/you/vault",
       },
     ];
   }
@@ -41,7 +52,7 @@ export function checkVaultPath(inspection: VaultPathInspection): CheckResult[] {
     return [
       {
         status: "fail",
-        label: `OBSIDIAN_VAULT_PATH does not exist: ${resolved}`,
+        label: `OBSIDIAN_VAULT_PATH does not exist: ${JSON.stringify(resolved)}`,
         fix: "point OBSIDIAN_VAULT_PATH at your vault's root folder",
       },
     ];
@@ -50,7 +61,7 @@ export function checkVaultPath(inspection: VaultPathInspection): CheckResult[] {
     return [
       {
         status: "fail",
-        label: `OBSIDIAN_VAULT_PATH is not a directory: ${resolved}`,
+        label: `OBSIDIAN_VAULT_PATH is not a directory: ${JSON.stringify(resolved)}`,
         fix: "point OBSIDIAN_VAULT_PATH at your vault's root folder, not a file inside it",
       },
     ];

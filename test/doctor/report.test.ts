@@ -16,8 +16,13 @@ describe("formatReport", () => {
       { status: "info", label: "i" },
       { status: "skip", label: "s" },
     ]);
-    expect(out).toBe("! w\n· i\n- s\n\n0 passed, 1 warnings, 0 failed");
+    expect(out).toBe("! w\n· i\n- s\n\n0 passed, 1 warning, 0 failed");
   });
+});
+
+it("pluralizes warnings other than one", () => {
+  expect(formatReport([{ status: "warn", label: "a" }, { status: "warn", label: "b" }])).toMatch(/2 warnings/);
+  expect(formatReport([])).toMatch(/0 warnings/);
 });
 
 describe("exitCodeFor", () => {

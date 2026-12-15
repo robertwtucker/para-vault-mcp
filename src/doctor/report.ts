@@ -25,7 +25,8 @@ export function formatReport(results: CheckResult[]): string {
     if (r.fix !== undefined) lines.push(`    fix: ${r.fix}`);
   }
   const count = (s: CheckStatus) => results.filter((r) => r.status === s).length;
-  lines.push("", `${count("pass")} passed, ${count("warn")} warnings, ${count("fail")} failed`);
+  const warnings = count("warn");
+  lines.push("", `${count("pass")} passed, ${warnings} ${warnings === 1 ? "warning" : "warnings"}, ${count("fail")} failed`);
   return lines.join("\n");
 }
 

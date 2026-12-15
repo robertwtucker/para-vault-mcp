@@ -7,8 +7,8 @@ import { makeTmpVault } from "../helpers/tmp-vault.js";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
-function doctor(vaultPath: string) {
-  return spawnSync(process.execPath, ["--import", "tsx", "src/index.ts", "doctor"], {
+function doctor(vaultPath: string, ...args: string[]) {
+  return spawnSync(process.execPath, ["--import", "tsx", "src/index.ts", "doctor", ...args], {
     cwd: REPO,
     env: { ...process.env, OBSIDIAN_VAULT_PATH: vaultPath },
     encoding: "utf8",
@@ -34,6 +34,12 @@ describe("para-vault-mcp doctor (CLI)", () => {
     const result = doctor(vault.path);
     expect(result.stdout).toContain("fix:");
     expect(result.status).toBe(1);
+  });
+
+  it("says that arguments are ignored in favor of OBSIDIAN_VAULT_PATH", () => {
+    const result = doctor(vault.path, "/some/other/vault");
+    expect(result.stdout.split("\n")[0]).toMatch(/OBSIDIAN_VAULT_PATH.*ignoring.*\/some\/other\/vault/);
+    expect(result.status).toBe(0);
   });
 
   it("exits 1 with a fix line for a relative vault path", () => {

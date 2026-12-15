@@ -34,6 +34,20 @@ describe("runDoctor", () => {
     expect(pathResult.fix).toMatch(/absolute/);
   });
 
+  it("says when the path is wrapped in quotes, showing the value", async () => {
+    const pathResult = (await run(`"${vault.path}"`))[1]!;
+    expect(pathResult.status).toBe("fail");
+    expect(pathResult.label).toContain("wrapped in quotes");
+    expect(pathResult.label).toContain(JSON.stringify(`"${vault.path}"`));
+    expect(pathResult.fix).toMatch(/remove the surrounding quotes/);
+  });
+
+  it("makes a trailing space visible in a path that does not exist", async () => {
+    const pathResult = (await run(`${vault.path} `))[1]!;
+    expect(pathResult.status).toBe("fail");
+    expect(pathResult.label).toContain(`"${vault.path} "`);
+  });
+
   it("passes a symlinked vault", async () => {
     const link = `${vault.path}-link`;
     symlinkSync(vault.path, link);
