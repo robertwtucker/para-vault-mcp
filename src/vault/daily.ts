@@ -14,9 +14,17 @@ export const TEMPLATE_RELATIVE_PATH = "Templates/Daily Note.md";
 /** The only placeholders renderTemplate substitutes; anything else is written through verbatim. */
 export const SUPPORTED_TEMPLATE_PLACEHOLDERS = ["{{date:YYYY-MM-DD}}", "{{date:dddd}}"] as const;
 
-/** The heading match the section writers use (`## <section>` anywhere in the note). */
+/**
+ * Where a section's heading starts (`## <section>` anywhere in the note), or -1.
+ * The one heading match shared by the section writers, the End-of-Day reader,
+ * and the doctor's template check, so they can't disagree about what counts.
+ */
+export function findSectionHeading(content: string, section: string): number {
+  return content.indexOf(`## ${section}`);
+}
+
 export function hasSectionHeading(content: string, section: string): boolean {
-  return content.indexOf(`## ${section}`) !== -1;
+  return findSectionHeading(content, section) !== -1;
 }
 
 export interface BodyEnvelope {
@@ -172,7 +180,7 @@ export async function appendToSection(
 
 function upsertSectionAppend(content: string, section: string, line: string): string {
   const heading = `## ${section}`;
-  const idx = content.indexOf(heading);
+  const idx = findSectionHeading(content, section);
   if (idx === -1) {
     const sep = content.endsWith("\n") ? "" : "\n";
     return `${content}${sep}\n${heading}\n${line}\n`;
@@ -206,7 +214,7 @@ export async function prependToSectionList(
 
 function upsertSectionListPrepend(content: string, section: string, line: string): string {
   const heading = `## ${section}`;
-  const idx = content.indexOf(heading);
+  const idx = findSectionHeading(content, section);
   if (idx === -1) {
     const sep = content.endsWith("\n") ? "" : "\n";
     return `${content}${sep}\n${heading}\n${line}\n`;
@@ -409,7 +417,7 @@ function toVaultRelative(vaultPath: string, absPath: string): string {
 
 function extractEndOfDayChecks(content: string, sectionName: string): { label: string; checked: boolean }[] {
   const heading = `## ${sectionName}`;
-  const idx = content.indexOf(heading);
+  const idx = findSectionHeading(content, sectionName);
   if (idx === -1) return [];
   const tail = content.slice(idx);
   const next = tail.slice(heading.length).match(/\n##\s/);
