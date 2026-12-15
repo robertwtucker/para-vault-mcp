@@ -40,7 +40,7 @@ const FRONTMATTER_KEY_MAP: Record<string, keyof VaultConfig> = {
 export type ConfigInspection =
   | { source: "file"; config: VaultConfig }
   | { source: "defaults"; config: VaultConfig }
-  | { source: "error"; error: string };
+  | { source: "error"; error: string; reason: "unreadable" | "invalid" };
 
 /**
  * Loads the vault conventions without throwing, reporting where the config
@@ -61,12 +61,13 @@ export async function inspectVaultConfig(vaultPath: string): Promise<ConfigInspe
       return { source: "defaults", config: { ...DEFAULT_CONFIG } };
     }
     const message = e instanceof Error ? e.message : String(e);
-    return { source: "error", error: `Failed to read ${CONFIG_RELATIVE_PATH}: ${message}` };
+    return { source: "error", reason: "unreadable", error: `Failed to read ${CONFIG_RELATIVE_PATH}: ${message}` };
   }
   const { data, error } = parseFrontmatter(raw);
   if (error) {
     return {
       source: "error",
+      reason: "invalid",
       error: `Failed to parse ${CONFIG_RELATIVE_PATH} frontmatter: ${error}`,
     };
   }
@@ -82,7 +83,7 @@ export async function inspectVaultConfig(vaultPath: string): Promise<ConfigInspe
       assertContainedFolder(vaultPath, merged[key], key);
     }
   } catch (e) {
-    return { source: "error", error: e instanceof Error ? e.message : String(e) };
+    return { source: "error", reason: "invalid", error: e instanceof Error ? e.message : String(e) };
   }
   return { source: "file", config: merged };
 }

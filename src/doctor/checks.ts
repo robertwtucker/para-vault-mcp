@@ -87,7 +87,10 @@ export function checkConventions(inspection: ConfigInspection): CheckResult {
       return {
         status: "fail",
         label: inspection.error,
-        fix: `fix or remove ${CONFIG_RELATIVE_PATH} (remove it to use the defaults)`,
+        fix:
+          inspection.reason === "unreadable"
+            ? permissionFix(CONFIG_RELATIVE_PATH)
+            : `fix or remove ${CONFIG_RELATIVE_PATH} (remove it to use the defaults)`,
       };
   }
 }
@@ -97,13 +100,33 @@ export function skippedForConfig(name: string): CheckResult {
   return { status: "skip", label: `${name}: skipped until ${CONFIG_RELATIVE_PATH} is fixed` };
 }
 
-type FolderState = "directory" | "missing" | "not-directory";
+/**
+ * Fix line for a path that exists but can't be read. On macOS this is often a
+ * privacy block (EPERM) on iCloud Drive or ~/Documents rather than Unix
+ * permissions, and the terminal running the doctor and the MCP client are
+ * granted access separately.
+ */
+function permissionFix(rel: string): string {
+  return `check the permissions on ${rel}; on macOS, also allow your terminal and your MCP client to access it (System Settings › Privacy & Security › Files and Folders)`;
+}
+
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** ENOENT/ENOTDIR mean "not there"; any other error means "there, but unreadable". */
+const isAbsent = (e: unknown) => {
+  const code = (e as NodeJS.ErrnoException).code;
+  return code === "ENOENT" || code === "ENOTDIR";
+};
+
+type FolderState =
+  | { kind: "directory" | "missing" | "not-directory" }
+  | { kind: "unreadable"; error: string };
 
 async function folderState(absPath: string): Promise<FolderState> {
   try {
-    return (await stat(absPath)).isDirectory() ? "directory" : "not-directory";
-  } catch {
-    return "missing";
+    return { kind: (await stat(absPath)).isDirectory() ? "directory" : "not-directory" };
+  } catch (e) {
+    return isAbsent(e) ? { kind: "missing" } : { kind: "unreadable", error: errorMessage(e) };
   }
 }
 
@@ -112,16 +135,29 @@ export async function checkProjects(vaultPath: string, config: VaultConfig): Pro
   // findProjects can't tell a missing folder from an empty one (globby returns
   // [] for a missing cwd), so existence is checked first.
   const state = await folderState(path.join(vaultPath, folder));
-  if (state !== "directory") {
-    return [
-      {
-        status: "fail",
-        label: `projects folder ${folder} ${state === "missing" ? "not found" : "is not a folder"}`,
-        fix: `create ${folder}/ in your vault, or set projects-folder in ${CONFIG_RELATIVE_PATH}`,
-      },
-    ];
+  const setting = `set projects-folder in ${CONFIG_RELATIVE_PATH}`;
+  switch (state.kind) {
+    case "missing":
+      return [{ status: "fail", label: `projects folder ${folder} not found`, fix: `create ${folder}/ in your vault, or ${setting}` }];
+    case "not-directory":
+      return [
+        {
+          status: "fail",
+          label: `projects folder ${folder} is not a folder`,
+          fix: `remove or rename the file at ${folder}, or ${setting}`,
+        },
+      ];
+    case "unreadable":
+      return [{ status: "fail", label: `projects folder ${folder} could not be read: ${state.error}`, fix: permissionFix(folder) }];
   }
-  const { projects, parseFailures } = await findProjects(vaultPath, config);
+  let found: Awaited<ReturnType<typeof findProjects>>;
+  try {
+    found = await findProjects(vaultPath, config);
+  } catch (e) {
+    // The folder stats as a directory but can't be listed (EACCES/EPERM).
+    return [{ status: "fail", label: `projects folder ${folder} could not be read: ${errorMessage(e)}`, fix: permissionFix(folder) }];
+  }
+  const { projects, parseFailures } = found;
   const count = projects.filter((p) => p.hasProjectFile).length;
   const results: CheckResult[] = [
     { status: "pass", label: `${folder}: ${count} projects, ${parseFailures.length} parse failures` },
@@ -143,9 +179,15 @@ export async function checkDailyNotes(
   const folder = config.dailyNotesFolder;
   const results: CheckResult[] = [];
   const state = await folderState(path.join(vaultPath, folder));
-  if (state === "missing") {
+  if (state.kind === "missing") {
     results.push({ status: "warn", label: `daily-notes folder ${folder} not found; write tools create it on first write` });
-  } else if (state === "not-directory") {
+  } else if (state.kind === "unreadable") {
+    results.push({
+      status: "fail",
+      label: `daily-notes folder ${folder} could not be checked: ${state.error}`,
+      fix: permissionFix(folder),
+    });
+  } else if (state.kind === "not-directory") {
     results.push({
       status: "fail",
       label: `daily-notes folder ${folder} is not a folder`,
@@ -156,8 +198,10 @@ export async function checkDailyNotes(
   }
   const note = dailyNotePath(vaultPath, now, config);
   const rel = path.relative(vaultPath, note).split(path.sep).join("/");
-  const exists = (await folderState(note)) !== "missing";
-  results.push({ status: "info", label: `today's note: ${rel} (${exists ? "exists" : "not created yet"})` });
+  const noteState = await folderState(note);
+  const noteStatus =
+    noteState.kind === "missing" ? "not created yet" : noteState.kind === "unreadable" ? "could not be checked" : "exists";
+  results.push({ status: "info", label: `today's note: ${rel} (${noteStatus})` });
   return results;
 }
 
@@ -171,16 +215,16 @@ export async function checkTemplate(
   try {
     content = await readFile(path.join(vaultPath, TEMPLATE_RELATIVE_PATH), "utf8");
   } catch (e) {
-    const missing = (e as NodeJS.ErrnoException).code === "ENOENT";
     const eod = config ? `## ${config.endOfDayCheckSection}` : "the End-of-Day section";
+    const fallback = `until then new daily notes use a built-in fallback without ${eod}`;
     return [
-      {
-        status: "fail",
-        label: missing
-          ? `${TEMPLATE_RELATIVE_PATH} not found`
-          : `${TEMPLATE_RELATIVE_PATH} could not be read: ${e instanceof Error ? e.message : String(e)}`,
-        fix: `create ${TEMPLATE_RELATIVE_PATH}; until then new daily notes use a built-in fallback without ${eod}`,
-      },
+      isAbsent(e)
+        ? { status: "fail", label: `${TEMPLATE_RELATIVE_PATH} not found`, fix: `create ${TEMPLATE_RELATIVE_PATH}; ${fallback}` }
+        : {
+            status: "fail",
+            label: `${TEMPLATE_RELATIVE_PATH} could not be read: ${errorMessage(e)}`,
+            fix: `${permissionFix(TEMPLATE_RELATIVE_PATH)}; ${fallback}`,
+          },
     ];
   }
 
@@ -221,14 +265,18 @@ export async function checkTemplate(
   return results;
 }
 
-type JsonRead = { kind: "ok"; value: unknown } | { kind: "absent" } | { kind: "invalid" };
+type JsonRead =
+  | { kind: "ok"; value: unknown }
+  | { kind: "absent" }
+  | { kind: "invalid" }
+  | { kind: "unreadable"; error: string };
 
 async function readJson(file: string): Promise<JsonRead> {
   let raw: string;
   try {
     raw = await readFile(file, "utf8");
-  } catch {
-    return { kind: "absent" };
+  } catch (e) {
+    return isAbsent(e) ? { kind: "absent" } : { kind: "unreadable", error: errorMessage(e) };
   }
   try {
     return { kind: "ok", value: JSON.parse(raw) };
@@ -262,6 +310,8 @@ export async function checkObsidianDailyNotes(
 
   if (settings.kind === "absent") {
     results.push({ status: "info", label: `no Obsidian Daily Notes settings found (${settingsFile})` });
+  } else if (settings.kind === "unreadable") {
+    results.push({ status: "info", label: `could not read ${settingsFile} (${settings.error}); Obsidian Daily Notes settings not compared` });
   } else if (settings.kind === "invalid") {
     results.push({ status: "info", label: `could not parse ${settingsFile}; Obsidian Daily Notes settings not compared` });
   } else {
@@ -311,7 +361,16 @@ export async function checkObsidianDailyNotes(
 
 export async function checkInbox(vaultPath: string, config: VaultConfig): Promise<CheckResult> {
   const folder = config.inboxFolder;
-  return (await folderState(path.join(vaultPath, folder))) === "directory"
-    ? { status: "pass", label: `inbox folder: ${folder}` }
-    : { status: "warn", label: `inbox folder ${folder} not found; the inbox will read as empty` };
+  const state = await folderState(path.join(vaultPath, folder));
+  switch (state.kind) {
+    case "directory":
+      return { status: "pass", label: `inbox folder: ${folder}` };
+    case "unreadable":
+      return {
+        status: "warn",
+        label: `inbox folder ${folder} could not be checked (${state.error}); the inbox will read as empty until permissions allow it`,
+      };
+    default:
+      return { status: "warn", label: `inbox folder ${folder} not found; the inbox will read as empty` };
+  }
 }
