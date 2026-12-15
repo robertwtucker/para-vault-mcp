@@ -24,7 +24,7 @@ export const DEFAULT_CONFIG: VaultConfig = {
   projectsFolder: "1-Projects",
 };
 
-const CONFIG_RELATIVE_PATH = "_system/PARA-conventions.md";
+export const CONFIG_RELATIVE_PATH = "_system/PARA-conventions.md";
 
 const FOLDER_KEYS = ["dailyNotesFolder", "inboxFolder", "projectsFolder"] as const;
 
@@ -37,19 +37,38 @@ const FRONTMATTER_KEY_MAP: Record<string, keyof VaultConfig> = {
   "projects-folder": "projectsFolder",
 };
 
-export async function loadVaultConfig(vaultPath: string): Promise<VaultConfig> {
+export type ConfigInspection =
+  | { source: "file"; config: VaultConfig }
+  | { source: "defaults"; config: VaultConfig }
+  | { source: "error"; error: string };
+
+/**
+ * Loads the vault conventions without throwing, reporting where the config
+ * came from. Only "the file isn't there" (ENOENT, or ENOTDIR when `_system`
+ * is a file) means defaults; any other read failure is an error. A bare catch
+ * used to collapse both into defaults, so an unreadable conventions file was
+ * silently ignored — the same missing-vs-unreadable discrimination
+ * readDailyNote and loadProject already apply.
+ */
+export async function inspectVaultConfig(vaultPath: string): Promise<ConfigInspection> {
   const configPath = path.join(vaultPath, CONFIG_RELATIVE_PATH);
   let raw: string;
   try {
     raw = await readFile(configPath, "utf8");
-  } catch {
-    return { ...DEFAULT_CONFIG };
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      return { source: "defaults", config: { ...DEFAULT_CONFIG } };
+    }
+    const message = e instanceof Error ? e.message : String(e);
+    return { source: "error", error: `Failed to read ${CONFIG_RELATIVE_PATH}: ${message}` };
   }
   const { data, error } = parseFrontmatter(raw);
   if (error) {
-    throw new Error(
-      `Failed to parse ${CONFIG_RELATIVE_PATH} frontmatter: ${error}`,
-    );
+    return {
+      source: "error",
+      error: `Failed to parse ${CONFIG_RELATIVE_PATH} frontmatter: ${error}`,
+    };
   }
   const merged: VaultConfig = { ...DEFAULT_CONFIG };
   for (const [fmKey, configKey] of Object.entries(FRONTMATTER_KEY_MAP)) {
@@ -58,10 +77,20 @@ export async function loadVaultConfig(vaultPath: string): Promise<VaultConfig> {
       merged[configKey] = value.trim();
     }
   }
-  for (const key of FOLDER_KEYS) {
-    assertContainedFolder(vaultPath, merged[key], key);
+  try {
+    for (const key of FOLDER_KEYS) {
+      assertContainedFolder(vaultPath, merged[key], key);
+    }
+  } catch (e) {
+    return { source: "error", error: e instanceof Error ? e.message : String(e) };
   }
-  return merged;
+  return { source: "file", config: merged };
+}
+
+export async function loadVaultConfig(vaultPath: string): Promise<VaultConfig> {
+  const result = await inspectVaultConfig(vaultPath);
+  if (result.source === "error") throw new Error(result.error);
+  return result.config;
 }
 
 function assertContainedFolder(
