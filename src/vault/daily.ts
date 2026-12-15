@@ -9,6 +9,16 @@ import type { VaultConfig } from "./config.js";
 
 export const BODY_MAX_BYTES = 128 * 1024;
 
+export const TEMPLATE_RELATIVE_PATH = "Templates/Daily Note.md";
+
+/** The only placeholders renderTemplate substitutes; anything else is written through verbatim. */
+export const SUPPORTED_TEMPLATE_PLACEHOLDERS = ["{{date:YYYY-MM-DD}}", "{{date:dddd}}"] as const;
+
+/** The heading match the section writers use (`## <section>` anywhere in the note). */
+export function hasSectionHeading(content: string, section: string): boolean {
+  return content.indexOf(`## ${section}`) !== -1;
+}
+
 export interface BodyEnvelope {
   content: string;
   truncated: boolean;
@@ -123,7 +133,7 @@ export async function ensureDailyNote(vaultPath: string, date: Date, config: Vau
 }
 
 async function renderTemplate(vaultPath: string, date: Date, config: VaultConfig): Promise<string> {
-  const tplPath = path.join(vaultPath, "Templates/Daily Note.md");
+  const tplPath = path.join(vaultPath, TEMPLATE_RELATIVE_PATH);
   const ymd = format(date, "yyyy-MM-dd");
   const dddd = format(date, "EEEE");
   let template: string;
@@ -134,9 +144,14 @@ async function renderTemplate(vaultPath: string, date: Date, config: VaultConfig
       `---\ntype: daily\ncreated: "${ymd}"\ntags: [daily]\n---\n\n# ${ymd} — ${dddd}\n\n## ${config.captureSection}\n\n## ${config.workLogSection}\n`;
     return template;
   }
-  return template
-    .replaceAll("{{date:YYYY-MM-DD}}", ymd)
-    .replaceAll("{{date:dddd}}", dddd);
+  const values: Record<(typeof SUPPORTED_TEMPLATE_PLACEHOLDERS)[number], string> = {
+    "{{date:YYYY-MM-DD}}": ymd,
+    "{{date:dddd}}": dddd,
+  };
+  for (const placeholder of SUPPORTED_TEMPLATE_PLACEHOLDERS) {
+    template = template.replaceAll(placeholder, values[placeholder]);
+  }
+  return template;
 }
 
 export async function appendToSection(
