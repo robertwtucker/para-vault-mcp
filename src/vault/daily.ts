@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 import { format } from "date-fns";
-import { readFile, writeFile, rename, mkdir, stat, readdir, open } from "node:fs/promises";
+import { readFile, writeFile, rename, mkdir, stat, readdir, open, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import type { VaultConfig } from "./config.js";
 
@@ -53,47 +53,46 @@ export async function readBodyBounded(
   filePath: string,
   maxBytes: number,
 ): Promise<BodyEnvelope | undefined> {
-  let size: number;
+  // One handle for both the size check and the read. Stat-ing by path and then
+  // reopening by path left a window in which the file could be replaced or
+  // resized between the two calls (CodeQL js/file-system-race, CWE-367).
+  let fh: FileHandle;
   try {
-    ({ size } = await stat(filePath));
-  } catch {
-    return undefined;
-  }
-  // Strict `<`, matching buildBodyEnvelope. An exactly-at-limit file goes down
-  // the bounded-read branch below, whose UTF-8 backoff depends on that same
-  // strict comparison — see the comment there.
-  if (size < maxBytes) {
-    try {
-      const content = await readFile(filePath, "utf8");
-      return { content, truncated: false, totalBytes: size };
-    } catch (e) {
-      return {
-        content: "",
-        truncated: false,
-        totalBytes: 0,
-        error: e instanceof Error ? e.message : String(e),
-      };
-    }
-  }
-  // Bounded read for oversized file
-  try {
-    const fh = await open(filePath, "r");
-    try {
-      const buf = Buffer.alloc(maxBytes);
-      await fh.read(buf, 0, maxBytes, 0);
-      const safeContent = buildBodyEnvelope(buf.toString("utf8"), maxBytes).content;
-      return { content: safeContent, truncated: true, totalBytes: size };
-    } finally {
-      await fh.close();
-    }
+    fh = await open(filePath, "r");
   } catch (e) {
-    return {
-      content: "",
-      truncated: false,
-      totalBytes: 0,
-      error: e instanceof Error ? e.message : String(e),
-    };
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+    return errorEnvelope(e);
   }
+  try {
+    const { size } = await fh.stat();
+    // Strict `<`, matching buildBodyEnvelope. An exactly-at-limit file goes down
+    // the bounded-read branch below, whose UTF-8 backoff depends on that same
+    // strict comparison — see the comment there.
+    if (size < maxBytes) {
+      const content = await fh.readFile("utf8");
+      return { content, truncated: false, totalBytes: size };
+    }
+    // Bounded read for oversized file. Use bytesRead rather than assuming the
+    // buffer filled, so a short read can't leave trailing NUL bytes.
+    const buf = Buffer.alloc(maxBytes);
+    const { bytesRead } = await fh.read(buf, 0, maxBytes, 0);
+    const safeContent = buildBodyEnvelope(buf.subarray(0, bytesRead).toString("utf8"), maxBytes).content;
+    return { content: safeContent, truncated: true, totalBytes: size };
+  } catch (e) {
+    return errorEnvelope(e);
+  } finally {
+    await fh.close();
+  }
+}
+
+function errorEnvelope(e: unknown): BodyEnvelope {
+  return {
+    content: "",
+    truncated: false,
+    totalBytes: 0,
+    error: e instanceof Error ? e.message : String(e),
+  };
 }
 
 const fileLocks = new Map<string, Promise<unknown>>();

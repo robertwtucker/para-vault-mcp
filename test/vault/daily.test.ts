@@ -506,4 +506,20 @@ describe("readBodyBounded", () => {
     expect(fromDisk!.truncated).toBe(fromMemory.truncated);
     expect(fromDisk!.totalBytes).toBe(fromMemory.totalBytes);
   });
+
+  it("returns undefined when a parent path segment is a file", async () => {
+    const parent = path.join(vault.path, "not-a-dir.md");
+    writeFileSync(parent, "x");
+    expect(await readBodyBounded(path.join(parent, "child.md"), BODY_MAX_BYTES)).toBeUndefined();
+  });
+
+  it("returns an error envelope, not undefined, for a path that exists but cannot be read", async () => {
+    // A directory opens on POSIX but fails on read with EISDIR. It exists, so
+    // it must not be reported as missing.
+    const env = await readBodyBounded(vault.path, BODY_MAX_BYTES);
+    expect(env).toBeDefined();
+    expect(env!.content).toBe("");
+    expect(env!.truncated).toBe(false);
+    expect(env!.error).toBeTruthy();
+  });
 });
