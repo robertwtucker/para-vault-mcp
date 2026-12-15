@@ -221,6 +221,94 @@ export async function checkTemplate(
   return results;
 }
 
+type JsonRead = { kind: "ok"; value: unknown } | { kind: "absent" } | { kind: "invalid" };
+
+async function readJson(file: string): Promise<JsonRead> {
+  let raw: string;
+  try {
+    raw = await readFile(file, "utf8");
+  } catch {
+    return { kind: "absent" };
+  }
+  try {
+    return { kind: "ok", value: JSON.parse(raw) };
+  } catch {
+    return { kind: "invalid" };
+  }
+}
+
+const OBSIDIAN_DEFAULT_FORMAT = "YYYY-MM-DD";
+
+function stringField(obj: unknown, key: string): string | undefined {
+  if (typeof obj !== "object" || obj === null) return undefined;
+  const value = (obj as Record<string, unknown>)[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+const trimSlashes = (s: string) => s.replace(/^\/+|\/+$/g, "");
+
+/**
+ * Read-only drift check against Obsidian's own Daily Notes settings. The
+ * server doesn't use these settings yet (#85); this only reports where the
+ * note Obsidian opens and the note the server writes would differ.
+ */
+export async function checkObsidianDailyNotes(
+  vaultPath: string,
+  config: VaultConfig | undefined,
+): Promise<CheckResult[]> {
+  const results: CheckResult[] = [];
+  const settingsFile = ".obsidian/daily-notes.json";
+  const settings = await readJson(path.join(vaultPath, settingsFile));
+
+  if (settings.kind === "absent") {
+    results.push({ status: "info", label: `no Obsidian Daily Notes settings found (${settingsFile})` });
+  } else if (settings.kind === "invalid") {
+    results.push({ status: "info", label: `could not parse ${settingsFile}; Obsidian Daily Notes settings not compared` });
+  } else {
+    // Obsidian writes "" (or omits the key) for "vault root" and "default format".
+    const folder = trimSlashes(stringField(settings.value, "folder") ?? "");
+    const format = stringField(settings.value, "format") || OBSIDIAN_DEFAULT_FORMAT;
+    const rawTemplate = stringField(settings.value, "template");
+
+    if (config === undefined) {
+      results.push(skippedForConfig("Obsidian daily-notes folder"));
+    } else if (folder !== trimSlashes(config.dailyNotesFolder)) {
+      results.push({
+        status: "warn",
+        label: `Obsidian Daily Notes folder is "${folder || "(vault root)"}" but this server writes to "${config.dailyNotesFolder}"`,
+      });
+    }
+    if (format !== OBSIDIAN_DEFAULT_FORMAT) {
+      results.push({
+        status: "warn",
+        label: `Obsidian Daily Notes format is "${format}" but this server names notes ${OBSIDIAN_DEFAULT_FORMAT}.md`,
+      });
+    }
+    if (rawTemplate) {
+      const template = trimSlashes(rawTemplate.endsWith(".md") ? rawTemplate : `${rawTemplate}.md`);
+      if (template !== TEMPLATE_RELATIVE_PATH) {
+        results.push({
+          status: "warn",
+          label: `Obsidian Daily Notes template is "${template}" but this server reads "${TEMPLATE_RELATIVE_PATH}"`,
+        });
+      }
+    }
+  }
+
+  const plugins = await readJson(path.join(vaultPath, ".obsidian/community-plugins.json"));
+  if (plugins.kind === "ok" && Array.isArray(plugins.value) && plugins.value.includes("periodic-notes")) {
+    results.push({
+      status: "warn",
+      label: "Periodic Notes is enabled; it overrides core Daily Notes settings, and its own settings aren't checked",
+    });
+  }
+
+  if (settings.kind === "ok" && results.length === 0) {
+    results.push({ status: "pass", label: "Obsidian Daily Notes settings match this server's" });
+  }
+  return results;
+}
+
 export async function checkInbox(vaultPath: string, config: VaultConfig): Promise<CheckResult> {
   const folder = config.inboxFolder;
   return (await folderState(path.join(vaultPath, folder))) === "directory"

@@ -9,6 +9,7 @@ import {
   checkDailyNotes,
   checkInbox,
   checkNode,
+  checkObsidianDailyNotes,
   checkProjects,
   checkTemplate,
   checkVaultPath,
@@ -48,6 +49,7 @@ export async function runDoctor(opts: DoctorOptions): Promise<CheckResult[]> {
   results.push(...(config ? await checkProjects(vault, config) : [skippedForConfig("projects folder")]));
   results.push(...(config ? await checkDailyNotes(vault, config, opts.now) : [skippedForConfig("daily notes")]));
   results.push(...(await checkTemplate(vault, config)));
+  results.push(...(await checkObsidianDailyNotes(vault, config)));
   results.push(config ? await checkInbox(vault, config) : skippedForConfig("inbox"));
 
   return results;
