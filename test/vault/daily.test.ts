@@ -8,7 +8,7 @@ import {
 } from "../../src/vault/daily.js";
 import { DEFAULT_CONFIG } from "../../src/vault/config.js";
 import { makeTmpVault } from "../helpers/tmp-vault.js";
-import { readFileSync, existsSync, writeFileSync, mkdirSync, rmSync, utimesSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync, mkdirSync, rmSync, utimesSync, symlinkSync } from "node:fs";
 import path from "node:path";
 
 describe("dailyNotePath", () => {
@@ -511,6 +511,19 @@ describe("readBodyBounded", () => {
     const parent = path.join(vault.path, "not-a-dir.md");
     writeFileSync(parent, "x");
     expect(await readBodyBounded(path.join(parent, "child.md"), BODY_MAX_BYTES)).toBeUndefined();
+  });
+
+  it("returns an error envelope, not undefined, when the file exists but cannot be opened (#51)", async () => {
+    // A self-referencing symlink makes open() reject with ELOOP: a non-ENOENT
+    // failure at open time with no privilege dependency (unlike chmod 000,
+    // which is a no-op for root). Before #51 this was swallowed as "absent".
+    const loop = path.join(vault.path, "loop.md");
+    symlinkSync(loop, loop);
+    const env = await readBodyBounded(loop, BODY_MAX_BYTES);
+    expect(env).toBeDefined();
+    expect(env!.content).toBe("");
+    expect(env!.truncated).toBe(false);
+    expect(env!.error).toMatch(/ELOOP/);
   });
 
   it("returns an error envelope, not undefined, for a path that exists but cannot be read", async () => {
