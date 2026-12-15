@@ -49,3 +49,15 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      # Runs the emitted entry point that `bin` points at. With no vault set,
+      # the doctor must print a fix line and exit 1; anything else (an import
+      # error, a hang, exit 0) means the built CLI is broken.
+      - name: Smoke-test built doctor
+        shell: bash
+        run: |
+          set +e
+          out=$(env -u OBSIDIAN_VAULT_PATH node dist/index.js doctor 2>&1)
+          code=$?
+          echo "$out"
+          [ "$code" -eq 1 ] && grep -q "fix:" <<< "$out"
