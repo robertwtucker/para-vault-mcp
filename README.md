@@ -22,7 +22,7 @@ All write tools auto-prefix the standard markdown list bullet (`- `) and are ide
 
 ## Install
 
-The recommended install is via `npx` — no clone, no build. Both install snippets below pin `@latest` so the MCP client picks up new releases on the next restart; without the tag, npx caches the first-resolved version and won't auto-update.
+The recommended install is via `npx` — no clone, no build. The install snippets below pin `@latest` so the MCP client picks up new releases on the next restart; without the tag, npx caches the first-resolved version and won't auto-update.
 
 ### Claude Code
 
@@ -58,6 +58,35 @@ Config file location:
 - **Windows:** `%APPDATA%\Claude\claude_desktop_config.json`
 
 Restart Claude Desktop after editing. `OBSIDIAN_VAULT_PATH` must be an absolute path — Claude Desktop does not expand `~` or shell variables.
+
+### Cursor
+
+Add the same `mcpServers` entry to `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project):
+
+```json
+{
+  "mcpServers": {
+    "para-vault": {
+      "command": "npx",
+      "args": ["-y", "@robertwtucker/para-vault-mcp@latest"],
+      "env": {
+        "OBSIDIAN_VAULT_PATH": "/absolute/path/to/your/vault"
+      }
+    }
+  }
+}
+```
+
+### Check your vault
+
+Before restarting your client, run the doctor with the vault path from your MCP client config:
+
+```sh
+OBSIDIAN_VAULT_PATH='<exact value from your MCP client config>' \
+  npx -y @robertwtucker/para-vault-mcp@latest doctor
+```
+
+It runs read-only checks (Node version, vault path, conventions file, projects folder, daily-note template, Obsidian Daily Notes settings, inbox), prints a one-line fix under each failure, and exits non-zero if anything fails. Warnings, such as "defaults in use", don't fail the run. Copy the path from the client config rather than retyping it: that value is the one the server will see.
 
 ### From source (contributors)
 
