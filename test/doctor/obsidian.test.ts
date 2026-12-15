@@ -22,8 +22,11 @@ describe("checkObsidianDailyNotes", () => {
     expect(await statuses()).toEqual(["info"]);
   });
 
-  it("passes settings that match the server's", async () => {
-    writeObsidian("daily-notes.json", JSON.stringify({ folder: "0-Inbox/Daily", template: "Templates/Daily Note" }));
+  it("passes when Obsidian settings are present and supported", async () => {
+    writeObsidian(
+      "daily-notes.json",
+      JSON.stringify({ folder: "0-Inbox/Daily", template: "Templates/Daily Note" }),
+    );
     expect(await statuses()).toEqual(["pass"]);
   });
 
@@ -35,26 +38,31 @@ describe("checkObsidianDailyNotes", () => {
     expect(await statuses()).toEqual(["pass"]);
   });
 
-  it("normalizes a template with a trailing slash or ./ prefix before adding .md", async () => {
-    writeObsidian("daily-notes.json", JSON.stringify({ folder: "0-Inbox/Daily", template: "Templates/Daily Note/" }));
-    expect(await statuses()).toEqual(["pass"]);
-    writeObsidian("daily-notes.json", JSON.stringify({ folder: "./0-Inbox/Daily", template: "./Templates/Daily Note" }));
-    expect(await statuses()).toEqual(["pass"]);
-  });
-
-  it("warns once per mismatched setting, showing Obsidian's value", async () => {
-    writeObsidian("daily-notes.json", JSON.stringify({ folder: "Journal", format: "YYYY/MM/DD", template: "tpl/Day" }));
+  it("uses a nested Obsidian format instead of warning about format drift", async () => {
+    writeObsidian(
+      "daily-notes.json",
+      JSON.stringify({ folder: "Journal", format: "YYYY/MM/DD", template: "tpl/Day" }),
+    );
     const results = await checkObsidianDailyNotes(vault.path, DEFAULT_CONFIG);
-    expect(results.map((r) => r.status)).toEqual(["warn", "warn", "warn"]);
-    const labels = results.map((r) => r.label).join("\n");
-    expect(labels).toContain("Journal");
-    expect(labels).toContain("YYYY/MM/DD");
-    expect(labels).toContain("tpl/Day.md");
+    expect(results.map((r) => r.status).sort()).toEqual(["pass", "warn"]);
+    expect(results.find((r) => r.status === "pass")!.label).toContain("YYYY/MM/DD");
+    expect(results.find((r) => r.status === "pass")!.label).toContain("Journal");
+    expect(results.find((r) => r.status === "pass")!.label).toContain("tpl/Day.md");
+    expect(results.find((r) => r.status === "warn")!.label).toMatch(/daily-notes-folder/);
   });
 
-  it("treats an empty folder as the vault root", async () => {
+  it("fails an unsupported Obsidian format with a fix line", async () => {
+    writeObsidian("daily-notes.json", JSON.stringify({ format: "YYYY-[W]ww" }));
+    const results = await checkObsidianDailyNotes(vault.path, DEFAULT_CONFIG);
+    expect(results[0]).toMatchObject({ status: "fail", fix: expect.stringMatching(/Date format/) });
+    expect(results[0]!.label).toMatch(/ww/);
+  });
+
+  it("warns when conventions daily-notes-folder is overridden by Obsidian", async () => {
     writeObsidian("daily-notes.json", JSON.stringify({ folder: "" }));
-    expect(await statuses()).toEqual(["warn"]);
+    const results = await checkObsidianDailyNotes(vault.path, DEFAULT_CONFIG);
+    expect(results.map((r) => r.status).sort()).toEqual(["pass", "warn"]);
+    expect(results.find((r) => r.status === "warn")!.label).toMatch(/daily-notes-folder/);
   });
 
   it("reports info when daily-notes.json is not valid JSON", async () => {
@@ -66,14 +74,15 @@ describe("checkObsidianDailyNotes", () => {
     writeObsidian("daily-notes.json", JSON.stringify({ folder: "0-Inbox/Daily" }));
     writeObsidian("community-plugins.json", JSON.stringify(["dataview", "periodic-notes"]));
     const results = await checkObsidianDailyNotes(vault.path, DEFAULT_CONFIG);
-    expect(results).toContainEqual(expect.objectContaining({ status: "warn", label: expect.stringMatching(/Periodic Notes/) }));
+    expect(results).toContainEqual(
+      expect.objectContaining({ status: "warn", label: expect.stringMatching(/Periodic Notes/) }),
+    );
   });
 
-  it("skips only the folder comparison when config is unknown", async () => {
+  it("skips when config is unknown", async () => {
     writeObsidian("daily-notes.json", JSON.stringify({ folder: "Journal", format: "YYYY/MM/DD" }));
     const results = await checkObsidianDailyNotes(vault.path, undefined);
-    expect(results.map((r) => r.status).sort()).toEqual(["skip", "warn"]);
-    expect(results.find((r) => r.status === "warn")!.label).toContain("YYYY/MM/DD");
+    expect(results.map((r) => r.status)).toEqual(["skip"]);
   });
 
   it("runs as part of the doctor between the template and inbox checks", async () => {
@@ -81,7 +90,7 @@ describe("checkObsidianDailyNotes", () => {
     const labels = (await runDoctor({ vaultPathRaw: vault.path, nodeVersion: "22.0.0", now: new Date() })).map(
       (r) => r.label,
     );
-    const obsidian = labels.findIndex((l) => l.includes("Journal"));
+    const obsidian = labels.findIndex((l) => l.includes("Obsidian Daily Notes"));
     expect(obsidian).toBeGreaterThan(labels.findIndex((l) => l.includes("Templates/Daily Note.md")));
     expect(obsidian).toBeLessThan(labels.findIndex((l) => l.includes("inbox")));
   });

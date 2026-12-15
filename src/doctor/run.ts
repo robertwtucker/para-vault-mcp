@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 import { inspectVaultConfig } from "../vault/config.js";
+import { applyDailyNoteSettings, resolveDailyNoteSettings } from "../vault/daily-settings.js";
 import { inspectVaultPath } from "../vault/path.js";
 import {
   checkConventions,
@@ -44,12 +45,21 @@ export async function runDoctor(opts: DoctorOptions): Promise<CheckResult[]> {
   const vault = pathInspection.resolved;
   // Never substitute defaults for a broken conventions file: a check run
   // against the wrong folder suggests the wrong fix.
-  const config = configInspection.source === "error" ? undefined : configInspection.config;
+  const conventions = configInspection.source === "error" ? undefined : configInspection.config;
+
+  // Same overlay loadVaultConfig applies, so doctor paths match the server.
+  // An unsupported Obsidian format fails the Obsidian check rather than
+  // blocking every later check — apply only when translation succeeds.
+  let config = conventions;
+  let resolved = conventions ? await resolveDailyNoteSettings(vault, conventions) : undefined;
+  if (conventions && resolved && !resolved.formatError) {
+    config = await applyDailyNoteSettings(vault, conventions);
+  }
 
   results.push(...(config ? await checkProjects(vault, config) : [skippedForConfig("projects folder")]));
   results.push(...(config ? await checkDailyNotes(vault, config, opts.now) : [skippedForConfig("daily notes")]));
   results.push(...(await checkTemplate(vault, config)));
-  results.push(...(await checkObsidianDailyNotes(vault, config)));
+  results.push(...(await checkObsidianDailyNotes(vault, conventions, resolved)));
   results.push(config ? await checkInbox(vault, config) : skippedForConfig("inbox"));
 
   return results;
