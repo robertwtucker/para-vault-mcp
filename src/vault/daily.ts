@@ -2,17 +2,36 @@
  * SPDX-FileCopyrightText: (c) 2026 Robert Tucker
  * SPDX-License-Identifier: MIT
  */
-import { format } from "date-fns";
+import { format, subDays } from "date-fns";
 import { readFile, writeFile, rename, mkdir, stat, readdir, open, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import type { VaultConfig } from "./config.js";
+import {
+  DEFAULT_DAILY_TEMPLATE,
+  DEFAULT_PLACEHOLDER_DATE_FORMAT,
+  DEFAULT_PLACEHOLDER_TIME_FORMAT,
+} from "./daily-settings.js";
+import { translateMomentFormat } from "./moment-format.js";
 
 export const BODY_MAX_BYTES = 128 * 1024;
 
-export const TEMPLATE_RELATIVE_PATH = "Templates/Daily Note.md";
+/** Default template path; prefer `config.dailyNoteTemplate` at call sites. */
+export const TEMPLATE_RELATIVE_PATH = DEFAULT_DAILY_TEMPLATE;
 
-/** The only placeholders renderTemplate substitutes; anything else is written through verbatim. */
-export const SUPPORTED_TEMPLATE_PLACEHOLDERS = ["{{date:YYYY-MM-DD}}", "{{date:dddd}}"] as const;
+/**
+ * Exact placeholders the fixture template uses, plus the core Obsidian names.
+ * Arbitrary `{{date:…}}` / `{{time:…}}` formats are accepted when their tokens
+ * translate; see {@link expandTemplatePlaceholders}.
+ */
+export const SUPPORTED_TEMPLATE_PLACEHOLDERS = [
+  "{{date}}",
+  "{{date:YYYY-MM-DD}}",
+  "{{date:dddd}}",
+  "{{time}}",
+  "{{title}}",
+] as const;
+
+const PREVIOUS_NOTE_LOOKBACK_DAYS = 366;
 
 /**
  * Where a section's heading starts (`## <section>` anywhere in the note), or -1.
@@ -123,7 +142,13 @@ function withFileLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
 }
 
 export function dailyNotePath(vaultPath: string, date: Date, config: VaultConfig): string {
-  return path.join(vaultPath, config.dailyNotesFolder, `${format(date, "yyyy-MM-dd")}.md`);
+  const relative = `${format(date, config.dailyNoteFormat)}.md`;
+  return path.join(vaultPath, config.dailyNotesFolder, relative);
+}
+
+/** Note title Obsidian would use: the formatted path basename without `.md`. */
+export function dailyNoteTitle(date: Date, config: VaultConfig): string {
+  return path.posix.basename(`${format(date, config.dailyNoteFormat)}.md`, ".md");
 }
 
 export async function ensureDailyNote(vaultPath: string, date: Date, config: VaultConfig): Promise<string> {
@@ -140,26 +165,62 @@ export async function ensureDailyNote(vaultPath: string, date: Date, config: Vau
   return file;
 }
 
+/**
+ * Whether a `{{…}}` or Templater `<%…%>` placeholder is expanded by
+ * {@link expandTemplatePlaceholders}. Templater is never expanded.
+ */
+export function isSupportedTemplatePlaceholder(placeholder: string): boolean {
+  if (placeholder.startsWith("<%")) return false;
+  if (placeholder === "{{date}}" || placeholder === "{{time}}" || placeholder === "{{title}}") {
+    return true;
+  }
+  const dated = placeholder.match(/^\{\{(date|time):([^}]*)\}\}$/);
+  if (!dated) return false;
+  return translateMomentFormat(dated[2]!).ok;
+}
+
+export function expandTemplatePlaceholders(template: string, date: Date, title: string): string {
+  return template.replace(/\{\{([^}]*)\}\}/g, (full, inner: string) => {
+    if (inner === "title") return title;
+    if (inner === "date") {
+      return formatMoment(date, DEFAULT_PLACEHOLDER_DATE_FORMAT);
+    }
+    if (inner === "time") {
+      return formatMoment(date, DEFAULT_PLACEHOLDER_TIME_FORMAT);
+    }
+    const dated = inner.match(/^(date|time):(.+)$/);
+    if (!dated) return full;
+    const translated = translateMomentFormat(dated[2]!);
+    if (!translated.ok) return full;
+    return format(date, translated.format);
+  });
+}
+
+function formatMoment(date: Date, momentFormat: string): string {
+  const translated = translateMomentFormat(momentFormat);
+  if (!translated.ok) return momentFormat;
+  return format(date, translated.format);
+}
+
 async function renderTemplate(vaultPath: string, date: Date, config: VaultConfig): Promise<string> {
-  const tplPath = path.join(vaultPath, TEMPLATE_RELATIVE_PATH);
   const ymd = format(date, "yyyy-MM-dd");
   const dddd = format(date, "EEEE");
+  const title = dailyNoteTitle(date, config);
+  const minimal =
+    `---\ntype: daily\ncreated: "${ymd}"\ntags: [daily]\n---\n\n# ${ymd} — ${dddd}\n\n## ${config.captureSection}\n\n## ${config.workLogSection}\n`;
+
+  if (!config.dailyNoteTemplate) {
+    return minimal;
+  }
+
+  const tplPath = path.join(vaultPath, config.dailyNoteTemplate);
   let template: string;
   try {
     template = await readFile(tplPath, "utf8");
   } catch {
-    template =
-      `---\ntype: daily\ncreated: "${ymd}"\ntags: [daily]\n---\n\n# ${ymd} — ${dddd}\n\n## ${config.captureSection}\n\n## ${config.workLogSection}\n`;
-    return template;
+    return minimal;
   }
-  const values: Record<(typeof SUPPORTED_TEMPLATE_PLACEHOLDERS)[number], string> = {
-    "{{date:YYYY-MM-DD}}": ymd,
-    "{{date:dddd}}": dddd,
-  };
-  for (const placeholder of SUPPORTED_TEMPLATE_PLACEHOLDERS) {
-    template = template.replaceAll(placeholder, values[placeholder]);
-  }
-  return template;
+  return expandTemplatePlaceholders(template, date, title);
 }
 
 export async function appendToSection(
@@ -351,6 +412,31 @@ export async function inboxStatus(
 }
 
 async function findPreviousDailyNote(
+  vaultPath: string,
+  today: Date,
+  config: VaultConfig,
+): Promise<string | undefined> {
+  // Flat formats: scan the folder for YYYY-MM-DD-prefixed names so suffixed
+  // variants (e.g. weekly reviews) still win. Nested formats (with `/`) can't
+  // use that scan — walk calendar days against the exact format path instead.
+  if (!config.dailyNoteFormat.includes("/")) {
+    const fromScan = await findPreviousDailyNoteByPrefix(vaultPath, today, config);
+    if (fromScan !== undefined) return fromScan;
+  }
+
+  for (let i = 1; i <= PREVIOUS_NOTE_LOOKBACK_DAYS; i++) {
+    const candidate = dailyNotePath(vaultPath, subDays(today, i), config);
+    try {
+      await stat(candidate);
+      return toVaultRelative(vaultPath, candidate);
+    } catch {
+      // keep looking
+    }
+  }
+  return undefined;
+}
+
+async function findPreviousDailyNoteByPrefix(
   vaultPath: string,
   today: Date,
   config: VaultConfig,
