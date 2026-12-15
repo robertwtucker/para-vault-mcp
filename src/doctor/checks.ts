@@ -32,7 +32,7 @@ export function checkVaultPath(inspection: VaultPathInspection): CheckResult[] {
     return [
       {
         status: "fail",
-        label: `OBSIDIAN_VAULT_PATH is wrapped in quotes: ${JSON.stringify(raw)}`,
+        label: `OBSIDIAN_VAULT_PATH is wrapped in quotes: ${raw}`,
         fix: "remove the surrounding quotes; in JSON config the quotes belong to the string, not the path",
       },
     ];
