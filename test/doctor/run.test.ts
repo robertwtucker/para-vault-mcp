@@ -38,7 +38,9 @@ describe("runDoctor", () => {
     const pathResult = (await run(`"${vault.path}"`))[1]!;
     expect(pathResult.status).toBe("fail");
     expect(pathResult.label).toContain("wrapped in quotes");
-    expect(pathResult.label).toContain(JSON.stringify(`"${vault.path}"`));
+    // Shown as typed: the label already names the quotes, so escaping them again only adds noise.
+    expect(pathResult.label).toContain(`wrapped in quotes: "${vault.path}"`);
+    expect(pathResult.label).not.toContain("\\");
     expect(pathResult.fix).toMatch(/remove the surrounding quotes/);
   });
 
