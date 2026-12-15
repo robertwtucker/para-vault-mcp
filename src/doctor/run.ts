@@ -4,7 +4,16 @@
  */
 import { inspectVaultConfig } from "../vault/config.js";
 import { inspectVaultPath } from "../vault/path.js";
-import { checkConventions, checkNode, checkVaultPath } from "./checks.js";
+import {
+  checkConventions,
+  checkDailyNotes,
+  checkInbox,
+  checkNode,
+  checkProjects,
+  checkTemplate,
+  checkVaultPath,
+  skippedForConfig,
+} from "./checks.js";
 import { exitCodeFor, formatReport, type CheckResult } from "./report.js";
 
 export interface DoctorOptions {
@@ -31,6 +40,15 @@ export async function runDoctor(opts: DoctorOptions): Promise<CheckResult[]> {
 
   const configInspection = await inspectVaultConfig(pathInspection.resolved);
   results.push(checkConventions(configInspection));
+  const vault = pathInspection.resolved;
+  // Never substitute defaults for a broken conventions file: a check run
+  // against the wrong folder suggests the wrong fix.
+  const config = configInspection.source === "error" ? undefined : configInspection.config;
+
+  results.push(...(config ? await checkProjects(vault, config) : [skippedForConfig("projects folder")]));
+  results.push(...(config ? await checkDailyNotes(vault, config, opts.now) : [skippedForConfig("daily notes")]));
+  results.push(...(await checkTemplate(vault, config)));
+  results.push(config ? await checkInbox(vault, config) : skippedForConfig("inbox"));
 
   return results;
 }

@@ -2,7 +2,16 @@
  * SPDX-FileCopyrightText: (c) 2026 Robert Tucker
  * SPDX-License-Identifier: MIT
  */
-import { CONFIG_RELATIVE_PATH, type ConfigInspection } from "../vault/config.js";
+import { readFile, stat } from "node:fs/promises";
+import path from "node:path";
+import { CONFIG_RELATIVE_PATH, type ConfigInspection, type VaultConfig } from "../vault/config.js";
+import {
+  SUPPORTED_TEMPLATE_PLACEHOLDERS,
+  TEMPLATE_RELATIVE_PATH,
+  dailyNotePath,
+  hasSectionHeading,
+} from "../vault/daily.js";
+import { findProjects } from "../vault/projects.js";
 import type { VaultPathInspection } from "../vault/path.js";
 import type { CheckResult } from "./report.js";
 
@@ -81,4 +90,140 @@ export function checkConventions(inspection: ConfigInspection): CheckResult {
         fix: `fix or remove ${CONFIG_RELATIVE_PATH} (remove it to use the defaults)`,
       };
   }
+}
+
+/** Skip line for a check that needs the conventions file, which failed to load. */
+export function skippedForConfig(name: string): CheckResult {
+  return { status: "skip", label: `${name}: skipped until ${CONFIG_RELATIVE_PATH} is fixed` };
+}
+
+type FolderState = "directory" | "missing" | "not-directory";
+
+async function folderState(absPath: string): Promise<FolderState> {
+  try {
+    return (await stat(absPath)).isDirectory() ? "directory" : "not-directory";
+  } catch {
+    return "missing";
+  }
+}
+
+export async function checkProjects(vaultPath: string, config: VaultConfig): Promise<CheckResult[]> {
+  const folder = config.projectsFolder;
+  // findProjects can't tell a missing folder from an empty one (globby returns
+  // [] for a missing cwd), so existence is checked first.
+  const state = await folderState(path.join(vaultPath, folder));
+  if (state !== "directory") {
+    return [
+      {
+        status: "fail",
+        label: `projects folder ${folder} ${state === "missing" ? "not found" : "is not a folder"}`,
+        fix: `create ${folder}/ in your vault, or set projects-folder in ${CONFIG_RELATIVE_PATH}`,
+      },
+    ];
+  }
+  const { projects, parseFailures } = await findProjects(vaultPath, config);
+  const count = projects.filter((p) => p.hasProjectFile).length;
+  const results: CheckResult[] = [
+    { status: "pass", label: `${folder}: ${count} projects, ${parseFailures.length} parse failures` },
+  ];
+  if (parseFailures.length > 0) {
+    results.push({
+      status: "warn",
+      label: `_project.md files that don't parse: ${parseFailures.map((f) => f.name).join(", ")}`,
+    });
+  }
+  return results;
+}
+
+export async function checkDailyNotes(
+  vaultPath: string,
+  config: VaultConfig,
+  now: Date,
+): Promise<CheckResult[]> {
+  const folder = config.dailyNotesFolder;
+  const results: CheckResult[] = [];
+  const state = await folderState(path.join(vaultPath, folder));
+  if (state === "missing") {
+    results.push({ status: "warn", label: `daily-notes folder ${folder} not found; write tools create it on first write` });
+  } else if (state === "not-directory") {
+    results.push({
+      status: "fail",
+      label: `daily-notes folder ${folder} is not a folder`,
+      fix: `remove or rename the file at ${folder}, or set daily-notes-folder in ${CONFIG_RELATIVE_PATH}`,
+    });
+  } else {
+    results.push({ status: "pass", label: `daily-notes folder: ${folder}` });
+  }
+  const note = dailyNotePath(vaultPath, now, config);
+  const rel = path.relative(vaultPath, note).split(path.sep).join("/");
+  const exists = (await folderState(note)) !== "missing";
+  results.push({ status: "info", label: `today's note: ${rel} (${exists ? "exists" : "not created yet"})` });
+  return results;
+}
+
+const MAX_LISTED_PLACEHOLDERS = 3;
+
+export async function checkTemplate(
+  vaultPath: string,
+  config: VaultConfig | undefined,
+): Promise<CheckResult[]> {
+  let content: string;
+  try {
+    content = await readFile(path.join(vaultPath, TEMPLATE_RELATIVE_PATH), "utf8");
+  } catch (e) {
+    const missing = (e as NodeJS.ErrnoException).code === "ENOENT";
+    const eod = config ? `## ${config.endOfDayCheckSection}` : "the End-of-Day section";
+    return [
+      {
+        status: "fail",
+        label: missing
+          ? `${TEMPLATE_RELATIVE_PATH} not found`
+          : `${TEMPLATE_RELATIVE_PATH} could not be read: ${e instanceof Error ? e.message : String(e)}`,
+        fix: `create ${TEMPLATE_RELATIVE_PATH}; until then new daily notes use a built-in fallback without ${eod}`,
+      },
+    ];
+  }
+
+  const results: CheckResult[] = [];
+  if (config === undefined) {
+    results.push({ status: "pass", label: `${TEMPLATE_RELATIVE_PATH} found` });
+    results.push(skippedForConfig("template headings"));
+  } else {
+    const sections = [config.captureSection, config.workLogSection, config.endOfDayCheckSection];
+    const missing = sections.filter((s) => !hasSectionHeading(content, s));
+    if (missing.length === 0) {
+      results.push({ status: "pass", label: `${TEMPLATE_RELATIVE_PATH} has ${sections.map((s) => `## ${s}`).join(", ")}` });
+    }
+    for (const section of missing) {
+      results.push({
+        status: "fail",
+        label: `${TEMPLATE_RELATIVE_PATH} has no ## ${section} heading`,
+        fix: `add a "## ${section}" heading to ${TEMPLATE_RELATIVE_PATH}`,
+      });
+    }
+  }
+
+  const supported: readonly string[] = SUPPORTED_TEMPLATE_PLACEHOLDERS;
+  const unsupported = [
+    ...new Set([
+      ...(content.match(/\{\{[^}]*\}\}/g) ?? []).filter((p) => !supported.includes(p)),
+      ...(content.match(/<%[\s\S]*?%>/g) ?? []),
+    ]),
+  ];
+  if (unsupported.length > 0) {
+    const shown = unsupported.slice(0, MAX_LISTED_PLACEHOLDERS).join(", ");
+    const more = unsupported.length > MAX_LISTED_PLACEHOLDERS ? `, +${unsupported.length - MAX_LISTED_PLACEHOLDERS} more` : "";
+    results.push({
+      status: "warn",
+      label: `template placeholders this server leaves as-is: ${shown}${more} (only ${supported.join(" and ")} are filled in)`,
+    });
+  }
+  return results;
+}
+
+export async function checkInbox(vaultPath: string, config: VaultConfig): Promise<CheckResult> {
+  const folder = config.inboxFolder;
+  return (await folderState(path.join(vaultPath, folder))) === "directory"
+    ? { status: "pass", label: `inbox folder: ${folder}` }
+    : { status: "warn", label: `inbox folder ${folder} not found; the inbox will read as empty` };
 }
