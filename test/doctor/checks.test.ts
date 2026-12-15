@@ -93,12 +93,22 @@ describe("doctor vault checks", () => {
     it("warns about placeholders the server will not substitute", async () => {
       writeFileSync(
         templatePath(),
-        readFileSync(templatePath(), "utf8") + "\n{{title}}\n<% tp.date.now() %>\n",
+        readFileSync(templatePath(), "utf8") + "\n{{unknown}}\n<% tp.date.now() %>\n",
       );
       const results = await checkTemplate(vault.path, DEFAULT_CONFIG);
       const warn = results.find((r) => r.status === "warn")!;
-      expect(warn.label).toContain("{{title}}");
+      expect(warn.label).toContain("{{unknown}}");
       expect(warn.label).toContain("<%");
+      expect(warn.label).toMatch(/fills .*\{\{title\}\}/);
+    });
+
+    it("does not warn about core {{date}}/{{time}}/{{title}} placeholders", async () => {
+      writeFileSync(
+        templatePath(),
+        readFileSync(templatePath(), "utf8") + "\n{{title}} {{time}} {{date}}\n",
+      );
+      const results = await checkTemplate(vault.path, DEFAULT_CONFIG);
+      expect(results.find((r) => r.status === "warn")).toBeUndefined();
     });
 
     it("skips only the heading check when config is unknown", async () => {

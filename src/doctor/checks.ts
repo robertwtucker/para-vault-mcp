@@ -6,10 +6,16 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { CONFIG_RELATIVE_PATH, type ConfigInspection, type VaultConfig } from "../vault/config.js";
 import {
+  DEFAULT_DAILY_TEMPLATE,
+  OBSIDIAN_DAILY_NOTES_RELATIVE,
+  type ResolvedDailyNotes,
+  resolveDailyNoteSettings,
+} from "../vault/daily-settings.js";
+import {
   SUPPORTED_TEMPLATE_PLACEHOLDERS,
-  TEMPLATE_RELATIVE_PATH,
   dailyNotePath,
   hasSectionHeading,
+  isSupportedTemplatePlaceholder,
 } from "../vault/daily.js";
 import { findProjects } from "../vault/projects.js";
 import type { VaultPathInspection } from "../vault/path.js";
@@ -210,157 +216,136 @@ export async function checkTemplate(
   vaultPath: string,
   config: VaultConfig | undefined,
 ): Promise<CheckResult[]> {
+  const templateRel = config?.dailyNoteTemplate ?? DEFAULT_DAILY_TEMPLATE;
+  if (!templateRel) {
+    const eod = config ? `## ${config.endOfDayCheckSection}` : "the End-of-Day section";
+    return [
+      {
+        status: "warn",
+        label: `no daily-note template configured; new notes use a built-in fallback without ${eod}`,
+      },
+    ];
+  }
+
   let content: string;
   try {
-    content = await readFile(path.join(vaultPath, TEMPLATE_RELATIVE_PATH), "utf8");
+    content = await readFile(path.join(vaultPath, templateRel), "utf8");
   } catch (e) {
     const eod = config ? `## ${config.endOfDayCheckSection}` : "the End-of-Day section";
     const fallback = `until then new daily notes use a built-in fallback without ${eod}`;
     return [
       isAbsent(e)
-        ? { status: "fail", label: `${TEMPLATE_RELATIVE_PATH} not found`, fix: `create ${TEMPLATE_RELATIVE_PATH}; ${fallback}` }
+        ? { status: "fail", label: `${templateRel} not found`, fix: `create ${templateRel}; ${fallback}` }
         : {
             status: "fail",
-            label: `${TEMPLATE_RELATIVE_PATH} could not be read: ${errorMessage(e)}`,
-            fix: `${permissionFix(TEMPLATE_RELATIVE_PATH)}; ${fallback}`,
+            label: `${templateRel} could not be read: ${errorMessage(e)}`,
+            fix: `${permissionFix(templateRel)}; ${fallback}`,
           },
     ];
   }
 
   const results: CheckResult[] = [];
   if (config === undefined) {
-    results.push({ status: "pass", label: `${TEMPLATE_RELATIVE_PATH} found` });
+    results.push({ status: "pass", label: `${templateRel} found` });
     results.push(skippedForConfig("template headings"));
   } else {
     const sections = [config.captureSection, config.workLogSection, config.endOfDayCheckSection];
     const missing = sections.filter((s) => !hasSectionHeading(content, s));
     if (missing.length === 0) {
-      results.push({ status: "pass", label: `${TEMPLATE_RELATIVE_PATH} has ${sections.map((s) => `## ${s}`).join(", ")}` });
+      results.push({ status: "pass", label: `${templateRel} has ${sections.map((s) => `## ${s}`).join(", ")}` });
     }
     for (const section of missing) {
       results.push({
         status: "fail",
-        label: `${TEMPLATE_RELATIVE_PATH} has no ## ${section} heading`,
-        fix: `add a "## ${section}" heading to ${TEMPLATE_RELATIVE_PATH}`,
+        label: `${templateRel} has no ## ${section} heading`,
+        fix: `add a "## ${section}" heading to ${templateRel}`,
       });
     }
   }
 
-  const supported: readonly string[] = SUPPORTED_TEMPLATE_PLACEHOLDERS;
   const unsupported = [
     ...new Set([
-      ...(content.match(/\{\{[^}]*\}\}/g) ?? []).filter((p) => !supported.includes(p)),
+      ...(content.match(/\{\{[^}]*\}\}/g) ?? []).filter((p) => !isSupportedTemplatePlaceholder(p)),
       ...(content.match(/<%[\s\S]*?%>/g) ?? []),
     ]),
   ];
   if (unsupported.length > 0) {
     const shown = unsupported.slice(0, MAX_LISTED_PLACEHOLDERS).join(", ");
     const more = unsupported.length > MAX_LISTED_PLACEHOLDERS ? `, +${unsupported.length - MAX_LISTED_PLACEHOLDERS} more` : "";
+    const examples = SUPPORTED_TEMPLATE_PLACEHOLDERS.join(", ");
     results.push({
       status: "warn",
-      label: `template placeholders this server leaves as-is: ${shown}${more} (only ${supported.join(" and ")} are filled in)`,
+      label: `template placeholders this server leaves as-is: ${shown}${more} (fills ${examples}, and {{date:…}}/{{time:…}} with supported moment tokens; Templater is not expanded)`,
     });
   }
   return results;
 }
 
-type JsonRead =
-  | { kind: "ok"; value: unknown }
-  | { kind: "absent" }
-  | { kind: "invalid" }
-  | { kind: "unreadable"; error: string };
-
-async function readJson(file: string): Promise<JsonRead> {
-  let raw: string;
-  try {
-    raw = await readFile(file, "utf8");
-  } catch (e) {
-    return isAbsent(e) ? { kind: "absent" } : { kind: "unreadable", error: errorMessage(e) };
-  }
-  try {
-    return { kind: "ok", value: JSON.parse(raw) };
-  } catch {
-    return { kind: "invalid" };
-  }
-}
-
-const OBSIDIAN_DEFAULT_FORMAT = "YYYY-MM-DD";
-
-function stringField(obj: unknown, key: string): string | undefined {
-  if (typeof obj !== "object" || obj === null) return undefined;
-  const value = (obj as Record<string, unknown>)[key];
-  return typeof value === "string" ? value : undefined;
-}
-
-/** Vault-relative path in canonical form: no `./`, no leading/trailing `/`; "" is the vault root. */
-function normalizeVaultRelative(s: string): string {
-  const trimmed = path.posix.normalize(s).replace(/^\/+|\/+$/g, "");
-  return trimmed === "." ? "" : trimmed;
-}
-
 /**
- * Read-only drift check against Obsidian's own Daily Notes settings. The
- * server doesn't use these settings yet (#85); this only reports where the
- * note Obsidian opens and the note the server writes would differ.
+ * Reports how the server resolves Obsidian Daily Notes settings. After #85 the
+ * server reads `.obsidian/daily-notes.json` directly, so this is no longer a
+ * drift comparison — it surfaces source, unsupported formats, conventions
+ * overrides, and Periodic Notes.
  */
 export async function checkObsidianDailyNotes(
   vaultPath: string,
   config: VaultConfig | undefined,
+  resolved?: ResolvedDailyNotes,
 ): Promise<CheckResult[]> {
   const results: CheckResult[] = [];
-  const settingsFile = ".obsidian/daily-notes.json";
-  const settings = await readJson(path.join(vaultPath, settingsFile));
+  const settingsFile = OBSIDIAN_DAILY_NOTES_RELATIVE;
 
-  if (settings.kind === "absent") {
-    results.push({ status: "info", label: `no Obsidian Daily Notes settings found (${settingsFile})` });
-  } else if (settings.kind === "unreadable") {
-    results.push({ status: "info", label: `could not read ${settingsFile} (${settings.error}); Obsidian Daily Notes settings not compared` });
-  } else if (settings.kind === "invalid") {
-    results.push({ status: "info", label: `could not parse ${settingsFile}; Obsidian Daily Notes settings not compared` });
+  if (config === undefined) {
+    results.push(skippedForConfig("Obsidian Daily Notes settings"));
+    return results;
+  }
+
+  const daily = resolved ?? (await resolveDailyNoteSettings(vaultPath, config));
+
+  if (daily.corePluginDisabled) {
+    results.push({
+      status: "info",
+      label: `Obsidian core Daily Notes plugin is disabled; using folder "${daily.folder || "(vault root)"}", format ${daily.momentFormat}, template ${daily.template || "(none)"}`,
+    });
+  } else if (daily.source === "fallback") {
+    const why =
+      daily.settingsRead === "unreadable"
+        ? `could not read ${settingsFile} (${daily.settingsReadError})`
+        : daily.settingsRead === "invalid"
+          ? `could not parse ${settingsFile}`
+          : `no Obsidian Daily Notes settings found (${settingsFile})`;
+    results.push({
+      status: "info",
+      label: `${why}; using folder "${daily.folder || "(vault root)"}", format ${daily.momentFormat}, template ${daily.template || "(none)"}`,
+    });
   } else {
-    // Obsidian writes "" (or omits the key) for "vault root" and "default format".
-    const folder = normalizeVaultRelative(stringField(settings.value, "folder") ?? "");
-    const format = stringField(settings.value, "format") || OBSIDIAN_DEFAULT_FORMAT;
-    const rawTemplate = stringField(settings.value, "template");
-
-    if (config === undefined) {
-      results.push(skippedForConfig("Obsidian daily-notes folder"));
-    } else if (folder !== normalizeVaultRelative(config.dailyNotesFolder)) {
+    if (daily.formatError) {
       results.push({
-        status: "warn",
-        label: `Obsidian Daily Notes folder is "${folder || "(vault root)"}" but this server writes to "${config.dailyNotesFolder}"`,
+        status: "fail",
+        label: daily.formatError,
+        fix: `change the Date format under Obsidian Settings › Daily notes to use supported moment tokens, or remove ${settingsFile} to fall back to YYYY-MM-DD`,
+      });
+    } else {
+      results.push({
+        status: "pass",
+        label: `Obsidian Daily Notes: folder "${daily.folder || "(vault root)"}", format ${daily.momentFormat}, template ${daily.template || "(none)"}`,
       });
     }
-    if (format !== OBSIDIAN_DEFAULT_FORMAT) {
+    if (daily.conventionsFolderOverridden !== undefined) {
       results.push({
         status: "warn",
-        label: `Obsidian Daily Notes format is "${format}" but this server names notes ${OBSIDIAN_DEFAULT_FORMAT}.md`,
+        label: `daily-notes-folder in ${CONFIG_RELATIVE_PATH} is "${daily.conventionsFolderOverridden}" but Obsidian's setting ("${daily.folder || "(vault root)"}") takes precedence`,
       });
-    }
-    if (rawTemplate) {
-      // Normalize before adding .md, so "Templates/Daily Note/" doesn't become ".../.md".
-      const normalized = normalizeVaultRelative(rawTemplate);
-      const template = normalized.endsWith(".md") ? normalized : `${normalized}.md`;
-      if (template !== TEMPLATE_RELATIVE_PATH) {
-        results.push({
-          status: "warn",
-          label: `Obsidian Daily Notes template is "${template}" but this server reads "${TEMPLATE_RELATIVE_PATH}"`,
-        });
-      }
     }
   }
 
-  const plugins = await readJson(path.join(vaultPath, ".obsidian/community-plugins.json"));
-  if (plugins.kind === "ok" && Array.isArray(plugins.value) && plugins.value.includes("periodic-notes")) {
+  if (daily.periodicNotesEnabled) {
     results.push({
       status: "warn",
-      label: "Periodic Notes is enabled; it overrides core Daily Notes settings, and its own settings aren't checked",
+      label: "Periodic Notes is enabled; it overrides core Daily Notes settings, and its own settings aren't read",
     });
   }
 
-  if (settings.kind === "ok" && results.length === 0) {
-    results.push({ status: "pass", label: "Obsidian Daily Notes settings match this server's" });
-  }
   return results;
 }
 
