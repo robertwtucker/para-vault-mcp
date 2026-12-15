@@ -8,6 +8,11 @@
 // Its Node-version gate loads first, from a module with no dependencies, so an
 // old Node gets the fix line instead of an import error from a vault dependency.
 async function doctor() {
+  const extra = process.argv.slice(3);
+  if (extra.length > 0) {
+    // The vault path comes from the environment only, the same as the server's.
+    console.log(`note: doctor reads OBSIDIAN_VAULT_PATH; ignoring argument(s): ${extra.join(" ")}`);
+  }
   const { nodeGate } = await import("./doctor/node.js");
   const blocked = nodeGate(process.versions.node);
   if (blocked !== undefined) {
