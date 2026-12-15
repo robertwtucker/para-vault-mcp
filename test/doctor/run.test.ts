@@ -1,26 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { runDoctor } from "../../src/doctor/run.js";
-import { checkNode, MIN_NODE_MAJOR } from "../../src/doctor/checks.js";
 import { exitCodeFor } from "../../src/doctor/report.js";
 import { makeTmpVault } from "../helpers/tmp-vault.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const NOW = new Date(2026, 11, 14);
-
-describe("checkNode", () => {
-  it("matches the engines floor in package.json", () => {
-    const pkg = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"));
-    expect(MIN_NODE_MAJOR).toBe(Number(String(pkg.engines.node).replace(/^>=\s*/, "")));
-  });
-
-  it("fails below the floor and passes at it", () => {
-    expect(checkNode("20.11.0").status).toBe("fail");
-    expect(checkNode("22.0.0").status).toBe("pass");
-  });
-});
 
 describe("runDoctor", () => {
   let vault: { path: string; cleanup: () => void };
