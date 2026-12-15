@@ -8,13 +8,13 @@ import {
   checkConventions,
   checkDailyNotes,
   checkInbox,
-  checkNode,
   checkObsidianDailyNotes,
   checkProjects,
   checkTemplate,
   checkVaultPath,
   skippedForConfig,
 } from "./checks.js";
+import { checkNode } from "./node.js";
 import { exitCodeFor, formatReport, type CheckResult } from "./report.js";
 
 export interface DoctorOptions {

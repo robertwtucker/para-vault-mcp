@@ -15,18 +15,6 @@ import { findProjects } from "../vault/projects.js";
 import type { VaultPathInspection } from "../vault/path.js";
 import type { CheckResult } from "./report.js";
 
-// Mirrors package.json engines.node; a test keeps the two in step. Not read at
-// runtime because package.json sits outside tsc's rootDir.
-export const MIN_NODE_MAJOR = 22;
-
-export function checkNode(nodeVersion: string): CheckResult {
-  const major = Number(nodeVersion.split(".")[0]);
-  const label = `Node ${nodeVersion} (needs ≥ ${MIN_NODE_MAJOR})`;
-  return major >= MIN_NODE_MAJOR
-    ? { status: "pass", label }
-    : { status: "fail", label, fix: `install Node ${MIN_NODE_MAJOR} or newer` };
-}
-
 export function checkVaultPath(inspection: VaultPathInspection): CheckResult[] {
   if (inspection.kind === "unset") {
     return [

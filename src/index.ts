@@ -4,9 +4,17 @@
  * SPDX-License-Identifier: MIT
  */
 
-// Each path is imported only when chosen, so `doctor` never loads the MCP SDK
-// and its Node-version check runs before any server dependency does.
+// Each path is imported only when chosen, so `doctor` never loads the MCP SDK.
+// Its Node-version gate loads first, from a module with no dependencies, so an
+// old Node gets the fix line instead of an import error from a vault dependency.
 async function doctor() {
+  const { nodeGate } = await import("./doctor/node.js");
+  const blocked = nodeGate(process.versions.node);
+  if (blocked !== undefined) {
+    console.log(blocked);
+    process.exitCode = 1;
+    return;
+  }
   const { main } = await import("./doctor/run.js");
   // exitCode, not process.exit(): exiting immediately can truncate the report
   // when stdout is a pipe.
