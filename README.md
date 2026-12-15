@@ -168,6 +168,8 @@ projects-folder: Projects
 
 Any unspecified key keeps its default. Folder paths must resolve inside the vault — values that escape `OBSIDIAN_VAULT_PATH` are rejected at startup.
 
+**Obsidian Daily Notes settings** (`.obsidian/daily-notes.json`) take precedence over `daily-notes-folder` for where notes are written, and also supply the filename format and template path. When that file is missing or the core Daily Notes plugin is disabled, the conventions folder key and the built-in defaults (`yyyy-MM-dd`, `Templates/Daily Note.md`) apply. Nested formats such as `YYYY/MM/DD` are supported; unsupported moment tokens fail with a clear error. Core template placeholders `{{date}}`, `{{time}}`, `{{title}}`, and `{{date:…}}` / `{{time:…}}` are expanded; Templater tags are not.
+
 ## Development
 
 ```sh
