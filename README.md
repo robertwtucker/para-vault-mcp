@@ -101,7 +101,7 @@ pnpm run build
 ### Requirements
 
 - Node.js ≥ 22
-- pnpm 11.x (the repo pins to 11.18.0 for contributor reproducibility)
+- pnpm 12.x (the repo pins to 12.29.0 for contributor reproducibility)
 - An Obsidian vault following the structure below
 
 ## Configuration
