@@ -18,6 +18,12 @@ describe("dailyNotePath", () => {
     const date = new Date("2026-05-10T12:00:00Z");
     expect(dailyNotePath("/v", date, DEFAULT_CONFIG)).toBe("/v/0-Inbox/Daily/2026-05-10.md");
   });
+
+  it("nests folders when dailyNoteFormat contains /", () => {
+    const date = new Date(2026, 4, 10);
+    const config = { ...DEFAULT_CONFIG, dailyNotesFolder: "Journal", dailyNoteFormat: "yyyy/MM/dd" };
+    expect(dailyNotePath("/v", date, config)).toBe("/v/Journal/2026/05/10.md");
+  });
 });
 
 describe("ensureDailyNote", () => {
@@ -52,6 +58,39 @@ describe("ensureDailyNote", () => {
     expect(content).toMatch(/^---/);
     expect(content).toContain("type: daily");
     expect(content).toContain("## Captures");
+  });
+
+  it("creates a minimal note when dailyNoteTemplate is empty", async () => {
+    const date = new Date(2026, 4, 10);
+    const config = { ...DEFAULT_CONFIG, dailyNoteTemplate: "" };
+    const file = await ensureDailyNote(vault.path, date, config);
+    const content = readFileSync(file, "utf8");
+    expect(content).toContain("## Captures");
+    expect(content).not.toContain("Morning Intention");
+  });
+
+  it("expands {{title}}, {{time}}, and {{date}} from the template", async () => {
+    writeFileSync(
+      path.join(vault.path, "Templates/Daily Note.md"),
+      "# {{title}}\n{{date}} {{time:HH:mm}}\n## Captures\n## Work Log\n## End-of-Day Check\n",
+    );
+    const date = new Date(2026, 4, 10, 15, 30, 0);
+    const file = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
+    const content = readFileSync(file, "utf8");
+    expect(content).toContain("# 2026-05-10");
+    expect(content).toContain("2026-05-10 15:30");
+  });
+
+  it("writes under a nested Obsidian-style format path", async () => {
+    const date = new Date(2026, 4, 10);
+    const config = {
+      ...DEFAULT_CONFIG,
+      dailyNotesFolder: "Journal",
+      dailyNoteFormat: "yyyy/MM/dd",
+    };
+    const file = await ensureDailyNote(vault.path, date, config);
+    expect(file).toBe(path.join(vault.path, "Journal/2026/05/10.md"));
+    expect(existsSync(file)).toBe(true);
   });
 });
 

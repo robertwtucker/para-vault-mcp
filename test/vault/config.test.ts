@@ -14,6 +14,18 @@ describe("loadVaultConfig", () => {
     expect(config).toEqual(DEFAULT_CONFIG);
   });
 
+  it("overlays Obsidian daily-notes.json onto the loaded config", async () => {
+    mkdirSync(path.join(vault.path, ".obsidian"), { recursive: true });
+    writeFileSync(
+      path.join(vault.path, ".obsidian/daily-notes.json"),
+      JSON.stringify({ folder: "Journal", format: "YYYY/MM/DD", template: "Templates/Day" }),
+    );
+    const config = await loadVaultConfig(vault.path);
+    expect(config.dailyNotesFolder).toBe("Journal");
+    expect(config.dailyNoteFormat).toBe("yyyy/MM/dd");
+    expect(config.dailyNoteTemplate).toBe("Templates/Day.md");
+  });
+
   it("overrides defaults with values from _system/PARA-conventions.md frontmatter", async () => {
     mkdirSync(path.join(vault.path, "_system"), { recursive: true });
     writeFileSync(

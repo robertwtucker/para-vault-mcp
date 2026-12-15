@@ -4,6 +4,7 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { applyDailyNoteSettings } from "./daily-settings.js";
 import { parseFrontmatter } from "./frontmatter.js";
 
 export interface VaultConfig {
@@ -11,6 +12,13 @@ export interface VaultConfig {
   workLogSection: string;
   endOfDayCheckSection: string;
   dailyNotesFolder: string;
+  /** date-fns format for the daily-note filename (and nested path segments). */
+  dailyNoteFormat: string;
+  /**
+   * Vault-relative template path with `.md`. Empty string means no template —
+   * new notes use the built-in minimal fallback.
+   */
+  dailyNoteTemplate: string;
   inboxFolder: string;
   projectsFolder: string;
 }
@@ -20,6 +28,8 @@ export const DEFAULT_CONFIG: VaultConfig = {
   workLogSection: "Work Log",
   endOfDayCheckSection: "End-of-Day Check",
   dailyNotesFolder: "0-Inbox/Daily",
+  dailyNoteFormat: "yyyy-MM-dd",
+  dailyNoteTemplate: "Templates/Daily Note.md",
   inboxFolder: "0-Inbox",
   projectsFolder: "1-Projects",
 };
@@ -88,10 +98,15 @@ export async function inspectVaultConfig(vaultPath: string): Promise<ConfigInspe
   return { source: "file", config: merged };
 }
 
+/**
+ * Loads conventions, then overlays Obsidian Daily Notes settings when present
+ * (see {@link applyDailyNoteSettings}). `inspectVaultConfig` stays
+ * conventions-only so the doctor can report each source separately.
+ */
 export async function loadVaultConfig(vaultPath: string): Promise<VaultConfig> {
   const result = await inspectVaultConfig(vaultPath);
   if (result.source === "error") throw new Error(result.error);
-  return result.config;
+  return applyDailyNoteSettings(vaultPath, result.config);
 }
 
 function assertContainedFolder(
