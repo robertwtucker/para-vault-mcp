@@ -110,4 +110,48 @@ describe("applyDailyNoteSettings", () => {
     );
     await expect(applyDailyNoteSettings(vault.path, DEFAULT_CONFIG)).rejects.toThrow(/ww|GGGG/);
   });
+
+  // #97: a format whose literal text climbs out of the daily-notes folder must
+  // be rejected the same way an escaping folder or template is.
+  describe("format containment (#97)", () => {
+    let vault: { path: string; cleanup: () => void };
+    beforeEach(() => (vault = makeTmpVault()));
+    afterEach(() => vault.cleanup());
+    const writeObsidian = (file: string, content: string) => {
+      mkdirSync(path.join(vault.path, ".obsidian"), { recursive: true });
+      writeFileSync(path.join(vault.path, ".obsidian", file), content);
+    };
+
+    const formatError = async (format: string) => {
+      writeObsidian("daily-notes.json", JSON.stringify({ folder: "0-Inbox/Daily", format }));
+      return (await resolveDailyNoteSettings(vault.path, DEFAULT_CONFIG)).formatError;
+    };
+
+    it("rejects .. segments in plain format text", async () => {
+      expect(await formatError("../../../../YYYY-MM-DD")).toMatch(/format .*outside the daily-notes folder/);
+    });
+
+    it("rejects .. segments hidden in a bracket literal", async () => {
+      expect(await formatError("[../../escape/]YYYY-MM-DD")).toMatch(/outside the daily-notes folder/);
+    });
+
+    it("rejects a format that starts with a slash", async () => {
+      expect(await formatError("[/tmp/]YYYY-MM-DD")).toMatch(/outside the daily-notes folder/);
+    });
+
+    it("rejects a backslash .. segment, which is traversal on Windows", async () => {
+      expect(await formatError("[..\\]YYYY-MM-DD")).toMatch(/outside the daily-notes folder/);
+    });
+
+    it("still allows nested folders and dots that aren't a whole segment", async () => {
+      expect(await formatError("YYYY/MM/YYYY-MM-DD")).toBeUndefined();
+      expect(await formatError("[..]YYYY-MM-DD")).toBeUndefined();
+      expect(await formatError("YYYY.MM.DD")).toBeUndefined();
+    });
+
+    it("makes applyDailyNoteSettings refuse the escaping format", async () => {
+      writeObsidian("daily-notes.json", JSON.stringify({ format: "[../../escape/]YYYY-MM-DD" }));
+      await expect(applyDailyNoteSettings(vault.path, DEFAULT_CONFIG)).rejects.toThrow(/outside the daily-notes folder/);
+    });
+  });
 });

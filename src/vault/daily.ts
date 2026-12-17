@@ -141,9 +141,19 @@ function withFileLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/**
+ * Absolute path of the daily note for `date`. Throws when the formatted name
+ * would land outside the daily-notes folder: resolveDailyNoteSettings already
+ * rejects such formats, and this keeps every read and write contained
+ * whatever the settings source (#97).
+ */
 export function dailyNotePath(vaultPath: string, date: Date, config: VaultConfig): string {
-  const relative = `${format(date, config.dailyNoteFormat)}.md`;
-  return path.join(vaultPath, config.dailyNotesFolder, relative);
+  const folderRoot = path.resolve(vaultPath, config.dailyNotesFolder);
+  const file = path.resolve(folderRoot, `${format(date, config.dailyNoteFormat)}.md`);
+  if (!file.startsWith(folderRoot + path.sep)) {
+    throw new Error(`Daily note path resolves outside the daily-notes folder: ${file}`);
+  }
+  return file;
 }
 
 /** Note title Obsidian would use: the formatted path basename without `.md`. */
