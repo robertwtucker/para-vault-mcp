@@ -5,6 +5,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { VaultConfig } from "./config.js";
+import { format as formatDate } from "date-fns";
 import { translateMomentFormat } from "./moment-format.js";
 
 export const OBSIDIAN_DAILY_NOTES_RELATIVE = ".obsidian/daily-notes.json";
@@ -36,6 +37,12 @@ export interface ResolvedDailyNotes {
   /** date-fns format used for paths, or undefined when translation failed. */
   dateFnsFormat: string | undefined;
   formatError?: string;
+  /**
+   * Why `formatError` is set: a folder, template or filename format that would
+   * leave the vault or daily-notes folder (#97), or a format token the server
+   * can't translate. Lets the doctor give the matching fix.
+   */
+  formatErrorKind?: "escape" | "unsupported-token";
   /** Vault-relative template path with `.md`, or `""` for no template. */
   template: string;
   source: DailyNotesSource;
@@ -170,11 +177,25 @@ export async function resolveDailyNoteSettings(
         settingsRead: "ok",
       }),
       formatError: escapeError,
+      formatErrorKind: "escape",
       source: "obsidian",
     };
   }
 
   const translated = translateMomentFormat(momentFormat);
+  const formatEscape = translated.ok ? formatEscapeError(momentFormat, translated.format) : undefined;
+  if (formatEscape) {
+    return {
+      ...fallbackSettings(config, {
+        periodicNotesEnabled,
+        corePluginDisabled: false,
+        settingsRead: "ok",
+      }),
+      formatError: formatEscape,
+      formatErrorKind: "escape",
+      source: "obsidian",
+    };
+  }
   const conventionsFolder = normalizeVaultRelative(config.dailyNotesFolder);
   const conventionsFolderOverridden =
     conventionsFolder !== folder ? config.dailyNotesFolder : undefined;
@@ -183,6 +204,7 @@ export async function resolveDailyNoteSettings(
     folder,
     momentFormat,
     dateFnsFormat: translated.ok ? translated.format : undefined,
+    formatErrorKind: translated.ok ? undefined : "unsupported-token",
     formatError: translated.ok
       ? undefined
       : `Unsupported Obsidian Daily Notes format token "${translated.unsupported}" in "${momentFormat}". ` +
@@ -194,6 +216,26 @@ export async function resolveDailyNoteSettings(
     corePluginDisabled: false,
     settingsRead: "ok",
   };
+}
+
+// Any fixed date works: date tokens only ever produce letters and digits, never
+// "." or a path separator, so a "..", "." or empty segment, or a leading
+// separator, can only come from the format's literal text, which is the same
+// for every date.
+const FORMAT_SAMPLE_DATE = new Date(2026, 0, 1);
+
+/**
+ * The filename format may nest notes in subfolders ("YYYY/MM/YYYY-MM-DD"), but
+ * it must never climb out of the daily-notes folder (#97). Checked on both
+ * separators, since `\` is a separator on Windows.
+ */
+function formatEscapeError(momentFormat: string, dateFnsFormat: string): string | undefined {
+  const sample = `${formatDate(FORMAT_SAMPLE_DATE, dateFnsFormat)}.md`;
+  const climbs = sample.split(/[\\/]/).includes("..");
+  if (climbs || path.isAbsolute(sample) || path.win32.isAbsolute(sample)) {
+    return `Obsidian Daily Notes format "${momentFormat}" puts notes outside the daily-notes folder`;
+  }
+  return undefined;
 }
 
 function vaultEscapeError(vaultRoot: string, value: string, label: string): string | undefined {

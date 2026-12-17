@@ -594,3 +594,33 @@ describe("findSectionHeading", () => {
     expect(hasSectionHeading(note, "End-of-Day Check")).toBe(false);
   });
 });
+
+// #97 defense in depth: whatever the settings source, the daily-note path must
+// stay inside the daily-notes folder before anything is read or written.
+describe("dailyNotePath containment (#97)", () => {
+  let vault: { path: string; cleanup: () => void };
+  beforeEach(() => (vault = makeTmpVault()));
+  afterEach(() => vault.cleanup());
+
+  const escaping = { ...DEFAULT_CONFIG, dailyNoteFormat: "'../../../escape-97/'yyyy-MM-dd" };
+  const day = new Date(2026, 11, 16);
+
+  it("throws when the formatted path leaves the daily-notes folder", () => {
+    expect(() => dailyNotePath(vault.path, day, escaping)).toThrow(/outside the daily-notes folder/);
+  });
+
+  it("keeps a nested format inside the folder", () => {
+    const nested = { ...DEFAULT_CONFIG, dailyNoteFormat: "yyyy/MM/yyyy-MM-dd" };
+    expect(dailyNotePath(vault.path, day, nested)).toBe(
+      path.join(vault.path, "0-Inbox/Daily/2026/12/2026-12-16.md"),
+    );
+  });
+
+  it("refuses a write and creates nothing outside the vault", async () => {
+    const outside = path.resolve(vault.path, "..", "escape-97");
+    await expect(appendToSection(vault.path, day, "Captures", "- x", escaping)).rejects.toThrow(
+      /outside the daily-notes folder/,
+    );
+    expect(existsSync(outside)).toBe(false);
+  });
+});
