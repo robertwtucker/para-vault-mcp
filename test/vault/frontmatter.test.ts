@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import matter from "@11ty/gray-matter";
 import { parseFrontmatter } from "../../src/vault/frontmatter.js";
 
 describe("parseFrontmatter", () => {
@@ -68,5 +69,17 @@ describe("parseFrontmatter", () => {
       const result = parseFrontmatter(input);
       expect(result.error).toBeDefined();
     }
+  });
+});
+
+describe("parseFrontmatter and gray-matter's cache", () => {
+  // gray-matter's cache is keyed by whole file content and never evicted, so in
+  // the long-lived server every edit to a vault note would add an entry for good.
+  it("leaves the library cache empty, however many distinct notes it parses", () => {
+    const lib = matter as unknown as { cache: Record<string, unknown>; clearCache: () => void };
+    lib.clearCache();
+    for (let i = 0; i < 5; i++) parseFrontmatter(`---\nn: ${i}\n---\nbody ${i}\n`);
+    parseFrontmatter("---\nbad: [unclosed\n---\n");
+    expect(Object.keys(lib.cache)).toEqual([]);
   });
 });

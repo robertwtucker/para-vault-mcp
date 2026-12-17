@@ -13,14 +13,15 @@ export interface ParsedNote {
 
 export function parseFrontmatter(raw: string): ParsedNote {
   try {
-    // Pass a (truthy) options object to opt out of gray-matter's content-keyed
-    // cache. The cache stores the pre-parse `file` object *before* parsing runs,
-    // so when parsing throws (invalid YAML), the cache is left holding that
-    // empty, error-free object — memoizing the throw as a success. Every later
-    // call with byte-identical content then returns the cached non-error result
-    // instead of re-parsing and re-throwing. In a long-lived process (this MCP
-    // server), that would report a corrupt file's parse failure once and then
-    // silently hide it on every subsequent read.
+    // Pass a (truthy) options object to opt out of gray-matter's cache. The
+    // cache is keyed by the whole input string and never evicted, so in this
+    // long-lived server every edit to a vault note would add an entry that is
+    // held until the process exits. A test pins the cache staying empty.
+    //
+    // The opt-out first went in to dodge a correctness bug: before 3.1.0 the
+    // cache memoized a parse failure as a success, so invalid YAML threw once
+    // and then silently returned empty data. That was fixed upstream in
+    // 11ty/gray-matter 3.1.0 (11ty/gray-matter#21); the memory reason stands.
     const parsed = matter(raw, {});
     return {
       data: (parsed.data ?? {}) as Record<string, unknown>,
@@ -34,18 +35,13 @@ export function parseFrontmatter(raw: string): ParsedNote {
   }
 }
 
-// This is how `rawFrontmatter` is computed — not a defensive fallback for a
-// path parseFrontmatter no longer takes. @11ty/gray-matter exposes a `matter`
-// property carrying the raw YAML block, but it's defined as non-enumerable,
-// and on a cache hit the library returns it via `Object.assign({}, cached)`,
-// which drops non-enumerable properties — so `parsed.matter` would be
-// undefined there. parseFrontmatter opts out of that cache above
-// (`matter(raw, {})`), so the cache-hit path is currently unreachable from
-// here — but the workaround is kept belt-and-braces: it's free, and the
-// defect is live again the moment that opt-out is ever removed. Slicing the
-// block from the raw input directly sidesteps the bug regardless of caching:
-// reading `parsed.matter` here would be wrong whether or not the cache-hit
-// path is reachable, since this function is `rawFrontmatter`'s only source.
+// This is how `rawFrontmatter` is computed: slicing the YAML block from the
+// raw input. gray-matter's own `matter` property carries the same block, but
+// before 3.1.0 a cache hit dropped it (`Object.assign({}, cached)` skips
+// non-enumerable properties), fixed upstream in 3.1.0 (11ty/gray-matter#20).
+// parseFrontmatter never hits the cache anyway (see above). Slicing is kept
+// rather than switched to `parsed.matter` because readDateField's raw-scalar
+// lookup depends on this exact text, and a swap would buy no behavior change.
 function extractRawFrontmatter(raw: string): string {
   const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   return m ? m[1]! : "";
