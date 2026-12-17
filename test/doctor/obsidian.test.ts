@@ -95,3 +95,30 @@ describe("checkObsidianDailyNotes", () => {
     expect(obsidian).toBeLessThan(labels.findIndex((l) => l.includes("inbox")));
   });
 });
+
+// #97: a containment failure needs a containment fix, not "use supported tokens".
+describe("checkObsidianDailyNotes fix lines (#97)", () => {
+  let vault: { path: string; cleanup: () => void };
+  beforeEach(() => (vault = makeTmpVault()));
+  afterEach(() => vault.cleanup());
+
+  const failFix = async (settings: object) => {
+    mkdirSync(path.join(vault.path, ".obsidian"), { recursive: true });
+    writeFileSync(path.join(vault.path, ".obsidian/daily-notes.json"), JSON.stringify(settings));
+    return (await checkObsidianDailyNotes(vault.path, DEFAULT_CONFIG)).find((r) => r.status === "fail")?.fix;
+  };
+
+  it("tells the user to keep an escaping format inside the vault", async () => {
+    const fix = await failFix({ format: "[../../escape/]YYYY-MM-DD" });
+    expect(fix).toMatch(/inside the vault/);
+    expect(fix).not.toMatch(/moment tokens/);
+  });
+
+  it("gives an escaping folder the same containment fix", async () => {
+    expect(await failFix({ folder: "../outside" })).toMatch(/inside the vault/);
+  });
+
+  it("keeps the token fix for an unsupported format token", async () => {
+    expect(await failFix({ format: "YYYY-[W]ww" })).toMatch(/moment tokens/);
+  });
+});

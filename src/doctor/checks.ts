@@ -323,7 +323,10 @@ export async function checkObsidianDailyNotes(
       results.push({
         status: "fail",
         label: daily.formatError,
-        fix: `change the Date format under Obsidian Settings › Daily notes to use supported moment tokens, or remove ${settingsFile} to fall back to YYYY-MM-DD`,
+        fix:
+          daily.formatErrorKind === "escape"
+            ? `under Obsidian Settings › Daily notes, keep the folder, template and date format inside the vault (no ".." segments, no leading "/"), or remove ${settingsFile}`
+            : `change the Date format under Obsidian Settings › Daily notes to use supported moment tokens, or remove ${settingsFile} to fall back to YYYY-MM-DD`,
       });
     } else {
       results.push({
