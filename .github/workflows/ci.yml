@@ -68,4 +68,5 @@ jobs:
         shell: bash
         run: |
           (cd /tmp && node --input-type=module -e "const m = await import('$GITHUB_WORKSPACE/dist/skills.js'); await m.loadBundledSkills();")
-          npm pack --dry-run 2>&1 | grep -q "skills/daily-review/SKILL.md"
+          out=$(npm pack --dry-run 2>&1)
+          grep -q "skills/daily-review/SKILL.md" <<< "$out"
