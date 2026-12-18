@@ -1,0 +1,129 @@
+{
+  "tools": [
+    {
+      "name": "find_project",
+      "description": "List PARA projects under 1-Projects/ with optional filtering, sorting, and a limit. Filters: query (name fragment or '#tag'), status, area, stale_days, updated_since. Returns an object with two fields. `projects` is the filtered, sorted, limited result set; each entry carries name, path, hasProjectFile, status, area, goal, nextAction, tags, due, updated, last_reviewed, daysSinceUpdate, and — when that file had problems — frontmatterError, readError, and dateErrors. `parseFailures` is a census of every project whose `_project.md` could not be read or whose frontmatter had a parse problem, carrying name, path, and the error detail. It is present on every call (an empty array when the vault is clean), is never affected by the filters, and is excluded from sort and limit — it is instead always returned sorted by name. It exists because a project whose file can't be read or whose frontmatter fails to parse is dropped by all five frontmatter-derived filters (status, area, '#tag', stale_days, updated_since), and a project whose date value fails to validate is dropped by stale_days and updated_since — so without this channel a corrupted project disappears from filtered views with nothing indicating it was ever there.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "query": {
+            "description": "Optional filter. Plain text matches project name (case-insensitive); '#tag' matches the tags array.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Case-insensitive equality match on the project's `status:` frontmatter (e.g. 'active', 'waiting', 'done' — whatever vocabulary the vault uses). Omit to disable status filtering.",
+            "type": "string"
+          },
+          "area": {
+            "description": "Match on the project's `area:` frontmatter. Every common shape — bare string, quoted string, and [[wikilink]] in all variants including aliases (`[[Target|Alias]]`) and path targets (`[[Areas/Health]]`) — normalizes to one canonical form before exact-match comparison (case-insensitive).",
+            "type": "string"
+          },
+          "stale_days": {
+            "description": "Include only projects whose `updated:` date is at least N calendar days ago. Excludes projects with no `updated:` field AND projects whose `updated:` value didn't parse (see `dateErrors` in the response).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "updated_since": {
+            "description": "Include only projects whose `updated:` date is on or after this YYYY-MM-DD. Excludes projects with no `updated:` field AND projects whose `updated:` value didn't parse (see `dateErrors` in the response).",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "sort": {
+            "description": "Sort key. Defaults to 'name'. Projects missing the sort-key value sink to the end.",
+            "type": "string",
+            "enum": [
+              "name",
+              "updated",
+              "last_reviewed",
+              "due"
+            ]
+          },
+          "order": {
+            "description": "Sort direction. Defaults to 'asc'.",
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "limit": {
+            "description": "Cap result count after sort. Useful for top-N queries.",
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    {
+      "name": "next_action",
+      "description": "Get the next action for a PARA project. Reads the `next-action` frontmatter field, falling back to the first unchecked task. With no `project`, returns next actions for every project.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "project": {
+            "description": "Optional project name (case-insensitive substring). If omitted, returns next actions for every project.",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "capture",
+      "description": "Capture an idea, URL, or quick note into today's daily-note Captures section for later processing.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Idea, URL, or note to capture for later processing. Plain text or markdown; a list bullet is added automatically."
+          }
+        },
+        "required": [
+          "content"
+        ]
+      }
+    },
+    {
+      "name": "log_work",
+      "description": "Log a work-log entry (something done or worked on) to today's daily-note Work Log section.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What you worked on or accomplished. Plain text or markdown; a list bullet is added automatically."
+          }
+        },
+        "required": [
+          "content"
+        ]
+      }
+    },
+    {
+      "name": "daily_review_status",
+      "description": "Report the state of today's daily-review surface: whether today's daily note exists, the unprocessed items in 0-Inbox/ (count and the list itself, sorted oldest-first by mtime), the vault-relative path of the most recent prior daily note for reconciliation, and the state of the End-of-Day Check checkboxes (if the note has them). Opt in to `include_body: true` to receive today's on-disk daily-note body directly (freshness invariant: read at call time, no caching), and `include_previous_body: true` for the previous note's body. Body fields carry `{content, truncated, totalBytes}` with a 128 KB cap; `truncated: true` surfaces the cut explicitly rather than silently trimming. If today's note exists but cannot be read, `dailyNoteExists` stays true and `dailyNoteError` carries the reason — a present-but-unreadable note is not the same state as an absent one.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "include_body": {
+            "description": "When true, include today's on-disk daily-note body under the `dailyNoteBody` response field as {content, truncated, totalBytes, error?}. Read at call time — no caching, so successive calls reflect live edits. Content is capped at 128 KB with UTF-8-safe truncation; the `truncated` flag surfaces the cut explicitly. Defaults to false.",
+            "type": "boolean"
+          },
+          "include_previous_body": {
+            "description": "When true, include the previous daily note's on-disk body under `previousDailyNoteBody` in the same envelope shape as `dailyNoteBody`. Only populated when `previousDailyNotePath` resolves to a real file. Defaults to false.",
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  ]
+}
