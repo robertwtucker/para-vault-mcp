@@ -16,7 +16,7 @@ Five tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. S
 | `next_action`         | Return the next action for a project (frontmatter `next-action`, falling back to top unchecked task).  |
 | `capture`             | Append an idea, URL, or note to today's daily-note **Captures** section.                               |
 | `log_work`            | Append a work-log entry (something done or worked on) to today's daily-note **Work Log** section.      |
-| `daily_review_status` | Report the state of today's daily-review surface: today's note existence, inbox items and count, the prior daily note's path for reconciliation, and `## End-of-Day Check` checkboxes. A present-but-unreadable daily note reports `dailyNoteExists: true` plus `dailyNoteError` rather than reporting as missing. Opt in to `include_body: true` and/or `include_previous_body: true` to receive the on-disk daily-note body inline (fresh read, no caching, 128 KB cap with explicit truncation reporting). |
+| `daily_review_status` | Report the state of today's daily-review surface: today's note existence, inbox items and count, the prior daily note's path for reconciliation, and `## End-of-Day Check` checkboxes. A present-but-unreadable daily note reports `dailyNoteExists: true` plus `dailyNoteError` rather than reporting as missing. Opt in to `include_body: true` and/or `include_previous_body: true` to receive the on-disk daily-note body inline (fresh read, no caching, 128 KB cap with explicit truncation reporting). Opt in to `include_conventions_body: true` to also receive `conventionsBody` (`{content, truncated, totalBytes, error?}`): the body of `_system/PARA-conventions.md` with frontmatter stripped, read at call time under the same cap. Omitted when the file is absent; `error` is set when it is unreadable or its frontmatter no longer parses. |
 
 All write tools auto-prefix the standard markdown list bullet (`- `) and are idempotent against double-prefixing.
 
@@ -103,6 +103,37 @@ pnpm run build
 - Node.js ≥ 22
 - pnpm 12.x (the repo pins to 12.29.0 for contributor reproducibility)
 - An Obsidian vault following the structure below
+
+## Skills
+
+The server bundles a vault-agnostic `daily-review` [Agent Skill](https://agentskills.io) in `skills/daily-review/`. It drives the `daily_review_status` tool and follows your own review steps when you have written them down.
+
+**Over MCP.** The server serves the skill as `skill://daily-review/SKILL.md` through the MCP skills extension (SEP-2640), and its `instructions` point to that URI. In Claude Code (MCP-served skills are in public beta from v2.1.331; Team/Enterprise admins must enable them, and they aren't supported with a custom `ANTHROPIC_BASE_URL`), the skill appears as `/para-vault:daily-review`. The prefix is the key you gave this server in your MCP config. Check your host's docs for its support. A host without skills support can still read the skill with `resources/read`, guided by those `instructions`. Clients need not declare any capability.
+
+**As plain files.** Copy `skills/daily-review/` from this repo, or from `node_modules/@robertwtucker/para-vault-mcp/skills/` if the package is installed locally, into your host's skills folder.
+
+**Your own steps.** Add a `## Daily review` section to the body of `_system/PARA-conventions.md`. The skill reads it through `include_conventions_body` and your steps win on any conflict. For example:
+
+```markdown
+## Daily review
+
+1. Process the inbox to zero; file each item into a project or area.
+2. Reconcile yesterday's Work Log against project next actions.
+3. Pick the three things that matter today.
+```
+
+The server never looks for that heading itself; the skill interprets it.
+
+## Try it in 60 seconds
+
+`examples/starter-vault/` is a vanilla vault on the built-in defaults. Clone the repo (or download that folder), then:
+
+```sh
+export OBSIDIAN_VAULT_PATH="$PWD/examples/starter-vault"
+npx -y @robertwtucker/para-vault-mcp@latest doctor
+```
+
+Point your MCP client's `OBSIDIAN_VAULT_PATH` at the same folder and ask for a daily review. The starter vault is not in the npm package.
 
 ## Configuration
 
