@@ -117,7 +117,7 @@ The server bundles a vault-agnostic `daily-review` [Agent Skill](https://agentsk
 ```markdown
 ## Daily review
 
-1. Process the inbox to zero; file each item into a project or area.
+1. For each inbox item, decide which project or area it belongs in; I'll move it myself.
 2. Reconcile yesterday's Work Log against project next actions.
 3. Pick the three things that matter today.
 ```

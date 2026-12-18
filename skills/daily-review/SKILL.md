@@ -25,9 +25,9 @@ If `conventionsBody.error` is set, tell the user the conventions file could not 
 
 ## 3. Check projects
 
-Call `find_project({ status: "active", sort: "updated" })` to list active projects, least recently updated first.
+Call `find_project({ status: "active", sort: "updated" })` to list active projects, least recently updated first. Each row's `daysSinceUpdate` shows how stale it is; flag projects untouched for a week or more, or the user's own threshold. Projects with no `updated` date sort last and have no `daysSinceUpdate`.
 
-Then run a stale pass: `find_project({ status: "active", stale_days: 7 })` lists active projects untouched for a week or more. Adjust the threshold if the user prefers.
+To list only stale projects, add `stale_days: N` to the same call.
 
 Status values belong to the vault. If "active" returns nothing, call `find_project` without `status` and use the vocabulary the vault actually has.
 
@@ -39,12 +39,16 @@ Always report these, even when the rest of the review looks clean:
 - `dateErrors` on any project: date fields that did not validate.
 - `dailyNoteError` or any body `error`: a file that exists but could not be read or parsed.
 
-When `parseFailures` or any `dateErrors` is non-empty, suggest running `para-vault-mcp doctor` (or `npx @robertwtucker/para-vault-mcp doctor`) to diagnose the vault.
+When `parseFailures` or any `dateErrors` is non-empty, suggest the user diagnose the vault by running this in their shell:
+
+```
+OBSIDIAN_VAULT_PATH='<exact value from your MCP client config>' npx -y @robertwtucker/para-vault-mcp@latest doctor
+```
 
 ## 5. Walk the user through the review
 
-1. **Inbox**: go through the inbox items and the previous note's loose ends. Ask where each item belongs.
-2. **Projects**: go through active and stale projects. Use `next_action` to show each project's next step.
+1. **Inbox**: go through the inbox items and the previous note's loose ends. Help the user decide where each item belongs. No para-vault tool moves or files inbox items, so leave the filing to the user.
+2. **Projects**: go through the active projects, stalest first. Show each project's next step from the row's `nextAction`. Call `next_action({ project })` only for a row without one; it falls back to the project's first unchecked task.
 3. **Priority**: help the user choose what to work on today.
 
 Write only on the user's say-so:
