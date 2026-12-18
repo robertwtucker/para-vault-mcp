@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@11ty/gray-matter": "^3.0.0",
-    "@modelcontextprotocol/server": "^2.0.0",
+    "@modelcontextprotocol/server": "~2.6.0",
     "date-fns": "^4.4.0",
     "globby": "^16.2.0",
     "zod": "^4.4.3"
