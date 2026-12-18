@@ -106,9 +106,9 @@ pnpm run build
 
 ## Skills
 
-The server bundles a vault-agnostic `daily-review` [Agent Skill](https://agentskills.io) in `skills/daily-review/`. It drives the `daily_review_status` tool and follows your own review steps when you have written them down.
+The server bundles a vault-agnostic `daily-review` [Agent Skill](https://agentskills.io) in `skills/daily-review/`. It drives the server's five tools and follows your own review steps when you have written them down.
 
-**Over MCP.** The server serves the skill as `skill://daily-review/SKILL.md` through the MCP skills extension (SEP-2640), and its `instructions` point to that URI. In Claude Code (MCP-served skills are in public beta from v2.1.331; Team/Enterprise admins must enable them, and they aren't supported with a custom `ANTHROPIC_BASE_URL`), the skill appears as `/para-vault:daily-review`. The prefix is the key you gave this server in your MCP config. Check your host's docs for its support. A host without skills support can still read the skill with `resources/read`, guided by those `instructions`. Clients need not declare any capability.
+**Over MCP.** The server serves the skill as `skill://daily-review/SKILL.md` through the MCP skills extension (SEP-2640), and its `instructions` point to that URI. In Claude Code (MCP-served skills are in public beta from v2.1.331; Team/Enterprise admins must enable them, and they aren't supported with a custom `ANTHROPIC_BASE_URL`), the skill appears as `/para-vault:daily-review`. The prefix is the key you gave this server in your MCP config. Check your host's docs for its support. A host that lets the model read MCP resources can follow that `instructions` pointer and read `skill://daily-review/SKILL.md`; otherwise, use the plain-files copy below. Clients need not declare any capability.
 
 **As plain files.** Copy `skills/daily-review/` from this repo, or from `node_modules/@robertwtucker/para-vault-mcp/skills/` if the package is installed locally, into your host's skills folder.
 
