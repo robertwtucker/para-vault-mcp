@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 import { McpServer } from "@modelcontextprotocol/server";
+import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { findProjectTool } from "./tools/find-project.js";
 import { nextActionTool } from "./tools/next-action.js";
 import { captureTool } from "./tools/capture.js";
@@ -19,8 +20,18 @@ export interface BuiltServer {
   callTool(name: string, args: unknown): ReturnType<ToolHandler>;
 }
 
-export function buildServer(vaultPath: string, config: VaultConfig): BuiltServer {
-  const mcp = new McpServer({ name: "para-vault-mcp", version: "0.6.0" });
+export const SERVER_INSTRUCTIONS =
+  "Tools for a PARA-method Obsidian vault. For the daily-review workflow, read the skill at skill://daily-review/SKILL.md.";
+
+export function buildServer(
+  vaultPath: string,
+  config: VaultConfig,
+  options?: { skills?: SkillCatalog },
+): BuiltServer {
+  const mcp = new McpServer(
+    { name: "para-vault-mcp", version: "0.6.0" },
+    { instructions: SERVER_INSTRUCTIONS, extensions: options?.skills ? [options.skills] : [] },
+  );
 
   const tools = [findProjectTool, nextActionTool, captureTool, logWorkTool, dailyReviewStatusTool] as const;
   const handlerMap = new Map<string, ToolHandler>();

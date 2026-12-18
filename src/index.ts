@@ -31,9 +31,11 @@ async function serve() {
   const { buildServer } = await import("./server.js");
   const { resolveVaultPath } = await import("./vault/path.js");
   const { loadVaultConfig } = await import("./vault/config.js");
+  const { loadBundledSkills } = await import("./skills.js");
   const vaultPath = resolveVaultPath();
   const config = await loadVaultConfig(vaultPath);
-  const { mcp } = buildServer(vaultPath, config);
+  const skills = await loadBundledSkills();
+  const { mcp } = buildServer(vaultPath, config, { skills });
   const transport = new StdioServerTransport();
   await mcp.connect(transport);
 }
