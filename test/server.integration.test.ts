@@ -114,6 +114,15 @@ describe("MCP server over the real wire protocol", () => {
     await close();
   });
 
+  it("tools/list output is stable", async () => {
+    const { request, close } = await connectClient();
+    const res = await request("tools/list", {});
+    await expect(JSON.stringify(res.result, null, 2) + "\n").toMatchFileSnapshot(
+      "__snapshots__/tools-list.json",
+    );
+    await close();
+  });
+
   it("dispatches tools/call to the find_project handler", async () => {
     const { request, close } = await connectClient();
     const res = await request("tools/call", {
