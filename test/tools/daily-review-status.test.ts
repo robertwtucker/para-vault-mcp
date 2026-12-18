@@ -99,4 +99,36 @@ describe("dailyReviewStatusTool", () => {
     expect(dailyReviewStatusTool.description).toMatch(/include_body/);
     expect(dailyReviewStatusTool.description).toMatch(/include_previous_body/);
   });
+
+  describe("include_conventions_body", () => {
+    const conv = (text: string) => {
+      mkdirSync(path.join(vault.path, "_system"), { recursive: true });
+      writeFileSync(path.join(vault.path, "_system/PARA-conventions.md"), text);
+    };
+    const call = async (args: { include_conventions_body?: boolean }) =>
+      JSON.parse((await dailyReviewStatusTool.handler(args, vault.path, DEFAULT_CONFIG)).content[0]!.text);
+
+    it("omits conventionsBody by default", async () => {
+      conv("---\na: 1\n---\n## Daily review\n- x\n");
+      expect("conventionsBody" in (await call({}))).toBe(false);
+    });
+
+    it("includes conventionsBody when requested", async () => {
+      conv("---\na: 1\n---\n## Daily review\n- x\n");
+      const status = await call({ include_conventions_body: true });
+      expect(status.conventionsBody.content).toContain("## Daily review");
+    });
+
+    it("omits conventionsBody when the file is absent even if requested", async () => {
+      expect("conventionsBody" in (await call({ include_conventions_body: true }))).toBe(false);
+    });
+
+    it("reflects edits between calls", async () => {
+      conv("## Daily review\n- old\n");
+      await call({ include_conventions_body: true });
+      conv("## Daily review\n- new\n");
+      const second = await call({ include_conventions_body: true });
+      expect(second.conventionsBody.content).toBe("## Daily review\n- new\n");
+    });
+  });
 });
