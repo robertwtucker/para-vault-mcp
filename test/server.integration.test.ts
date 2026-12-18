@@ -167,8 +167,10 @@ describe("MCP server with the bundled skills attached", () => {
     expect(skills).toHaveLength(1);
     expect(skills[0].uri).toBe(SKILL_URI);
     expect(skills[0].frontmatter.name).toBe("daily-review");
-    expect(Array.isArray(skills[0].resources)).toBe(true);
-    expect(skills[0].resources.length).toBeGreaterThan(0);
+    expect(skills[0].resources.map((file: { uri: string }) => file.uri).sort()).toEqual([
+      "skill://daily-review/SKILL.md",
+      "skill://daily-review/references/response-fields.md",
+    ]);
     for (const file of skills[0].resources) {
       expect(file.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
       expect(file.size).toBeGreaterThan(0);
