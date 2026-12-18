@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { JSONRPCMessage } from "@modelcontextprotocol/server";
+import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { buildServer } from "../src/server.js";
+import { loadBundledSkills } from "../src/skills.js";
 import { DEFAULT_CONFIG } from "../src/vault/config.js";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -25,8 +27,8 @@ interface JsonRpcResult {
  * test/server.test.ts exercises buildServer's own handler map, which cannot
  * catch drift between our registration call and what a real client invokes.
  */
-async function connectClient() {
-  const { mcp } = buildServer(FIXTURE, DEFAULT_CONFIG);
+async function connectClient(options?: { skills?: SkillCatalog }) {
+  const { mcp } = buildServer(FIXTURE, DEFAULT_CONFIG, options);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
 
   const pending = new Map<number, (m: JsonRpcResult) => void>();
@@ -135,6 +137,78 @@ describe("MCP server over the real wire protocol", () => {
     expect(payload.projects.length).toBeGreaterThan(0);
     expect(payload.projects.every((p: { name: string }) => p.name.includes("Sample"))).toBe(true);
     expect(payload.parseFailures).toEqual([]);
+    await close();
+  });
+});
+
+describe("MCP server with the bundled skills attached", () => {
+  const SKILL_URI = "skill://daily-review/SKILL.md";
+
+  it("advertises the skills extension", async () => {
+    const { init, close } = await connectClient({ skills: await loadBundledSkills() });
+
+    expect(init.result?.capabilities?.extensions).toHaveProperty(["io.modelcontextprotocol/skills"]);
+    expect(init.result?.capabilities?.resources).toBeDefined();
+    await close();
+  });
+
+  it("instructions point at the skill", async () => {
+    const { init, close } = await connectClient({ skills: await loadBundledSkills() });
+
+    expect(init.result?.instructions).toContain(SKILL_URI);
+    await close();
+  });
+
+  it("skills/list returns one complete entry", async () => {
+    const { request, close } = await connectClient({ skills: await loadBundledSkills() });
+    const res = await request("skills/list", {});
+    const skills = res.result?.skills;
+
+    expect(skills).toHaveLength(1);
+    expect(skills[0].uri).toBe(SKILL_URI);
+    expect(skills[0].frontmatter.name).toBe("daily-review");
+    expect(Array.isArray(skills[0].resources)).toBe(true);
+    expect(skills[0].resources.length).toBeGreaterThan(0);
+    for (const file of skills[0].resources) {
+      expect(file.digest).toMatch(/^sha256:[0-9a-f]{64}$/);
+      expect(file.size).toBeGreaterThan(0);
+    }
+    await close();
+  });
+
+  it("skills/get returns the skill by URI", async () => {
+    const { request, close } = await connectClient({ skills: await loadBundledSkills() });
+    const res = await request("skills/get", { uri: SKILL_URI });
+
+    expect(res.error).toBeUndefined();
+    expect(res.result?.skill.uri).toBe(SKILL_URI);
+    expect(res.result?.skill.frontmatter.name).toBe("daily-review");
+    await close();
+  });
+
+  it("skills/get with an unknown URI returns -32602", async () => {
+    const { request, close } = await connectClient({ skills: await loadBundledSkills() });
+    const res = await request("skills/get", { uri: "skill://nope/SKILL.md" });
+
+    expect(res.error?.code).toBe(-32602);
+    await close();
+  });
+
+  it("resources/read returns SKILL.md as text/markdown", async () => {
+    const { request, close } = await connectClient({ skills: await loadBundledSkills() });
+    const res = await request("resources/read", { uri: SKILL_URI });
+
+    expect(res.result?.contents[0].mimeType).toBe("text/markdown");
+    expect(res.result?.contents[0].text.startsWith("---\nname: daily-review")).toBe(true);
+    await close();
+  });
+
+  it("tools/list is unchanged with skills attached", async () => {
+    const { request, close } = await connectClient({ skills: await loadBundledSkills() });
+    const res = await request("tools/list", {});
+    await expect(JSON.stringify(res.result, null, 2) + "\n").toMatchFileSnapshot(
+      "__snapshots__/tools-list.json",
+    );
     await close();
   });
 });

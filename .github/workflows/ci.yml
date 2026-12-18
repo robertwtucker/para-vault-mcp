@@ -61,3 +61,11 @@ jobs:
           code=$?
           echo "$out"
           [ "$code" -eq 1 ] && grep -q "fix:" <<< "$out"
+
+      # The skill must load from dist/ and ship in the tarball; a CWD-relative
+      # path or a missing `files` entry would only break installed copies.
+      - name: Check bundled skill
+        shell: bash
+        run: |
+          (cd /tmp && node --input-type=module -e "const m = await import('$GITHUB_WORKSPACE/dist/skills.js'); await m.loadBundledSkills();")
+          npm pack --dry-run 2>&1 | grep -q "skills/daily-review/SKILL.md"
