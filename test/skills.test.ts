@@ -42,6 +42,12 @@ describe("bundled skills", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it("a missing skills folder fails with the path and a reinstall hint", async () => {
+    const root = path.join(os.tmpdir(), "para-vault-mcp-no-such-skills-dir");
+    await expect(loadBundledSkills(root)).rejects.toThrow(/Bundled skills failed to load/);
+    await expect(loadBundledSkills(root)).rejects.toThrow(root);
+  });
+
   it("SKILL.md stays vault-agnostic", () => {
     expect(readSkillText()).not.toMatch(/~\/vault|\/Users\/|Robert/);
   });
