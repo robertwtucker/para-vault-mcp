@@ -70,3 +70,18 @@ jobs:
           (cd /tmp && node --input-type=module -e "const m = await import('$GITHUB_WORKSPACE/dist/skills.js'); await m.loadBundledSkills();")
           out=$(npm pack --dry-run 2>&1)
           grep -q "skills/daily-review/SKILL.md" <<< "$out"
+
+      # The built server must answer a 2026-07-28 client: Claude Code registers
+      # MCP-served skills only on that revision, and a 2025-era initialize can't
+      # tell the two wirings apart.
+      - name: Smoke-test built server (MCP 2026-07-28)
+        shell: bash
+        run: |
+          meta='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"ci","version":"0"},"io.modelcontextprotocol/clientCapabilities":{}}'
+          out=$( (printf '%s\n' \
+              "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{$meta}}" \
+              "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"skills/list\",\"params\":{$meta}}"; sleep 2) \
+            | (cd /tmp && OBSIDIAN_VAULT_PATH="$GITHUB_WORKSPACE/examples/starter-vault" timeout 10 node "$GITHUB_WORKSPACE/dist/index.js") )
+          echo "$out"
+          grep -q '"supportedVersions":\["2026-07-28"\]' <<< "$out"
+          grep -q 'skill://daily-review/SKILL.md' <<< "$out"
