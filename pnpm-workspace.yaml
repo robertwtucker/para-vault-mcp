@@ -1,5 +1,2 @@
 allowBuilds:
   esbuild: false
-minimumReleaseAgeExclude:
-  - '@modelcontextprotocol/core@2.6.0'
-  - '@modelcontextprotocol/server@2.6.0'
