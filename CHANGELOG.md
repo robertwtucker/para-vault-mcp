@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`serverInfo` `title` and `websiteUrl`.** The `initialize` handshake now advertises `title: "PARA Vault"` and `websiteUrl` (the GitHub repo) next to `name` and `version`, so hosts that use these fields can show a friendlier name and a project link. `name` stays `para-vault-mcp`, since clients may key on it. Neither field fills the "developer" line on Claude Desktop's plugin page; that needs a Desktop Extension manifest (#108). The integration test checks `websiteUrl` against `package.json` `homepage` so the two can't drift apart.
+
 ## [0.7.0] - 2026-12-18
 
 v0.7 works on first contact. Earlier releases assumed a vault and a client already shaped the way the server expected: daily notes where the defaults put them, a broken vault path that surfaced only as a server that wouldn't start, and a review workflow every agent had to rediscover from the tool descriptions. Daily notes now follow the vault's own Obsidian Daily Notes settings. `doctor` diagnoses a vault before the first tool call. The daily review ships with the server as an MCP-served skill that follows the owner's own steps from `_system/PARA-conventions.md`. Delivering that skill to Claude Code takes MCP revision 2026-07-28, which the stdio entry point now speaks.
