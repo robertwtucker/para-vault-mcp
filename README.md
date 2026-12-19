@@ -110,7 +110,9 @@ The server bundles a vault-agnostic `daily-review` [Agent Skill](https://agentsk
 
 **Over MCP.** The server serves the skill as `skill://daily-review/SKILL.md` through the MCP skills extension (SEP-2640), and its `instructions` point to that URI. In Claude Code (MCP-served skills are in public beta from v2.1.331; Team/Enterprise admins must enable them, and they aren't supported with a custom `ANTHROPIC_BASE_URL`), the skill appears as `/para-vault:daily-review`. The prefix is the key you gave this server in your MCP config. Check your host's docs for its support. A host that lets the model read MCP resources can follow that `instructions` pointer and read `skill://daily-review/SKILL.md`; otherwise, use the plain-files copy below. Clients need not declare any capability.
 
-**As plain files.** Copy `skills/daily-review/` from this repo, or from `node_modules/@robertwtucker/para-vault-mcp/skills/` if the package is installed locally, into your host's skills folder.
+**Claude Desktop chat gets the tools but not the skill over MCP.** It loads MCP skills only from claude.ai connectors, not from local servers in `claude_desktop_config.json`. It also doesn't pass a local server's `instructions` to the model, and it offers no way to attach the server's resources. Upload the plain-files copy instead, as described below.
+
+**As plain files.** Copy `skills/daily-review/` from this repo, or from `node_modules/@robertwtucker/para-vault-mcp/skills/` if the package is installed locally, into your host's skills folder. In Claude Desktop or claude.ai, zip the folder from its parent (`cd skills && zip -r daily-review.zip daily-review/`), then upload it under **Customize → Skills** (or **Plugins**) with **Add → Upload skill**. Skills need **Code execution and file creation** turned on. The uploaded skill drives this server's tools and gets your own steps through `daily_review_status`, so it works with a local server.
 
 **Your own steps.** Add a `## Daily review` section to the body of `_system/PARA-conventions.md`. The skill reads it through `include_conventions_body` and your steps win on any conflict. For example:
 
