@@ -27,7 +27,7 @@ async function doctor() {
 }
 
 async function serve() {
-  const { StdioServerTransport } = await import("@modelcontextprotocol/server/stdio");
+  const { serveStdio } = await import("@modelcontextprotocol/server/stdio");
   const { buildServer } = await import("./server.js");
   const { resolveVaultPath } = await import("./vault/path.js");
   const { loadVaultConfig } = await import("./vault/config.js");
@@ -35,9 +35,9 @@ async function serve() {
   const vaultPath = resolveVaultPath();
   const config = await loadVaultConfig(vaultPath);
   const skills = await loadBundledSkills();
-  const { mcp } = buildServer(vaultPath, config, { skills });
-  const transport = new StdioServerTransport();
-  await mcp.connect(transport);
+  // serveStdio, not StdioServerTransport + connect(): only serveStdio answers
+  // 2026-07-28 clients (server/discover), and it still serves 2025-era initialize.
+  serveStdio(() => buildServer(vaultPath, config, { skills }).mcp);
 }
 
 (process.argv[2] === "doctor" ? doctor() : serve()).catch((err) => {
