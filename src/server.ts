@@ -29,7 +29,7 @@ export function buildServer(
   options?: { skills?: SkillCatalog },
 ): BuiltServer {
   const mcp = new McpServer(
-    { name: "para-vault-mcp", version: "0.6.0" },
+    { name: "para-vault-mcp", version: "0.7.0" },
     { instructions: SERVER_INSTRUCTIONS, extensions: options?.skills ? [options.skills] : [] },
   );
 

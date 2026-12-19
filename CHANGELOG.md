@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-18
+
+v0.7 works on first contact. Earlier releases assumed a vault and a client already shaped the way the server expected: daily notes where the defaults put them, a broken vault path that surfaced only as a server that wouldn't start, and a review workflow every agent had to rediscover from the tool descriptions. Daily notes now follow the vault's own Obsidian Daily Notes settings. `doctor` diagnoses a vault before the first tool call. The daily review ships with the server as an MCP-served skill that follows the owner's own steps from `_system/PARA-conventions.md`. Delivering that skill to Claude Code takes MCP revision 2026-07-28, which the stdio entry point now speaks.
+
 ### Added
 
 - **Daily notes follow Obsidian's `.obsidian/daily-notes.json`.** Folder, moment.js filename format (including `/` for nested folders), and template path are read from the vault's own Daily Notes settings instead of being hardcoded. When the file is absent, unreadable, invalid, or the core plugin is disabled in `core-plugins.json`, today's defaults apply (and `daily-notes-folder` in `_system/PARA-conventions.md` still sets the folder). A supported subset of moment tokens is translated to date-fns; unsupported tokens fail startup / doctor with a clear error. Template expansion covers core `{{date}}` / `{{time}}` / `{{title}}` and `{{date:…}}` / `{{time:…}}` with the same token subset; Templater `<%…%>` stays verbatim. Periodic Notes is detected and warned about, not fully supported. No new keys in PARA-conventions.md (#85). A format whose literal text would place notes outside the daily-notes folder (a `..` segment or leading `/`, including inside `[…]` literals) is rejected like an escaping folder or template, and `dailyNotePath` refuses any path outside that folder before a read or write (#97).
@@ -180,7 +184,8 @@ Initial release — five tools, MIT-licensed, validated end-to-end against a rea
 - Claude Code and Desktop installation instructions in README.
 - PARA vault conventions documented in README.
 
-[Unreleased]: https://github.com/robertwtucker/para-vault-mcp/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/robertwtucker/para-vault-mcp/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.7.0
 [0.6.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.6.0
 [0.5.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.5.0
 [0.4.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.4.0
