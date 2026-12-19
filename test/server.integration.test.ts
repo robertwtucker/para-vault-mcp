@@ -69,7 +69,7 @@ describe("MCP server over the real wire protocol", () => {
     const { init, close } = await connectClient();
     const pkg = JSON.parse(
       readFileSync(path.resolve(__dirname, "../package.json"), "utf8"),
-    ) as { version: string };
+    ) as { version: string; homepage: string };
 
     expect(init.result?.protocolVersion).toBe(LATEST_PROTOCOL_VERSION);
     expect(init.result?.serverInfo?.name).toBe("para-vault-mcp");
@@ -77,6 +77,8 @@ describe("MCP server over the real wire protocol", () => {
     // carried a hardcoded "0.2.0" while package.json said 0.5.0, so the server
     // would have advertised the wrong version to every client.
     expect(init.result?.serverInfo?.version).toBe(pkg.version);
+    expect(init.result?.serverInfo?.title).toBe("PARA Vault");
+    expect(init.result?.serverInfo?.websiteUrl).toBe(pkg.homepage);
     await close();
   });
 
