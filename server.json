@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.robertwtucker/para-vault-mcp",
+  "title": "PARA Vault",
+  "description": "MCP server exposing a PARA-method Obsidian vault as structured tools.",
+  "websiteUrl": "https://github.com/robertwtucker/para-vault-mcp",
+  "repository": {
+    "url": "https://github.com/robertwtucker/para-vault-mcp",
+    "source": "github"
+  },
+  "version": "0.7.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@robertwtucker/para-vault-mcp",
+      "version": "0.7.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "OBSIDIAN_VAULT_PATH",
+          "description": "Absolute path to your Obsidian vault",
+          "isRequired": true,
+          "isSecret": false,
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}
