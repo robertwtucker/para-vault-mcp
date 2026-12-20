@@ -2,6 +2,7 @@
   "name": "@robertwtucker/para-vault-mcp",
   "version": "0.7.0",
   "description": "MCP server exposing a PARA-method Obsidian vault as structured tools.",
+  "mcpName": "io.github.robertwtucker/para-vault-mcp",
   "type": "module",
   "bin": {
     "para-vault-mcp": "dist/index.js"
