@@ -1,5 +1,7 @@
 # para-vault-mcp
 
+[![para-vault-mcp MCP server](https://glama.ai/mcp/servers/robertwtucker/para-vault-mcp/badges/score.svg)](https://glama.ai/mcp/servers/robertwtucker/para-vault-mcp)
+
 An [MCP](https://modelcontextprotocol.io) server that exposes a [PARA-method](https://fortelabs.com/blog/para/) [Obsidian](https://obsidian.md) vault as structured tools — so an agent can find your active projects, surface their next actions, and write to your daily note without you copy-pasting markdown.
 
 Section names and PARA folder paths are configurable via `_system/PARA-conventions.md`. Defaults match the maintainer's vault; vaults that diverge declare their conventions and continue to work without code changes.
