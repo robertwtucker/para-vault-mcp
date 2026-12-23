@@ -24,7 +24,7 @@ All write tools auto-prefix the standard markdown list bullet (`- `) and are ide
 
 ## Install
 
-The recommended install is via `npx` — no clone, no build. The install snippets below pin `@latest` so the MCP client picks up new releases on the next restart; without the tag, npx caches the first-resolved version and won't auto-update.
+On Claude Desktop, install the one-click extension (below). Elsewhere, the recommended install is via `npx` — no clone, no build. The `npx` snippets below pin `@latest` so the MCP client picks up new releases on the next restart; without the tag, npx caches the first-resolved version and won't auto-update.
 
 ### Claude Code
 
@@ -38,7 +38,17 @@ Restart Claude Code, then run `/mcp` — you should see `para-vault` listed with
 
 ### Claude Desktop
 
-Add an `mcpServers` entry to `claude_desktop_config.json`:
+Install the Desktop Extension:
+
+1. Download [`para-vault-mcp.mcpb`](https://github.com/robertwtucker/para-vault-mcp/releases/latest/download/para-vault-mcp.mcpb) from the latest release.
+2. Open it: double-click the file, or use **Settings → Extensions → Install Extension**.
+3. Pick your vault folder when prompted.
+
+No Node install is needed: Claude Desktop runs the extension on its built-in Node, and no config file needs editing. Some organizations block extension installs; if yours does, use the manual config below.
+
+#### Manual config (fallback)
+
+Add an `mcpServers` entry to `claude_desktop_config.json`. This path needs Node.js ≥ 22 installed:
 
 ```json
 {
