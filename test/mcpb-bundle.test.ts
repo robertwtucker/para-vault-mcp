@@ -53,7 +53,8 @@ function installedPackages(nodeModules: string): string[] {
  * Stages the Desktop Extension bundle outside the repo and runs it from there.
  * Staging inside the repo would let Node resolve a missing dependency from the
  * repo's own node_modules by walking up parent directories, hiding the gap.
- * Opt-in (MCPB_BUNDLE_TEST=1) because staging runs `npm install` over the network.
+ * Opt-in (MCPB_BUNDLE_TEST=1) because staging runs `pnpm deploy`, which may fetch
+ * packages over the network.
  */
 describe.skipIf(!process.env.MCPB_BUNDLE_TEST)("staged .mcpb bundle", () => {
   let tmp: string;
@@ -114,5 +115,15 @@ describe.skipIf(!process.env.MCPB_BUNDLE_TEST)("staged .mcpb bundle", () => {
     expect(res.error).toBeUndefined();
     const toolNames = res.result?.tools.map((t: { name: string }) => t.name);
     expect(toolNames.sort()).toEqual(["capture", "daily_review_status", "find_project", "log_work", "next_action"]);
+
+    // Startup only stats the vault; a tool call proves the spaced path is read.
+    const call = await server.request(3, "tools/call", {
+      name: "find_project",
+      arguments: { query: "Sample" },
+      ...MODERN_META,
+    });
+    expect(call.error).toBeUndefined();
+    const { projects } = JSON.parse(call.result?.content[0].text);
+    expect(projects.map((p: { name: string }) => p.name)).toContain("Sample Active");
   });
 });
