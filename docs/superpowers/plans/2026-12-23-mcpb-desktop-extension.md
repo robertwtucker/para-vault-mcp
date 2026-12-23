@@ -10,7 +10,6 @@
 
 **Spec:**
 - [Issue #108](https://github.com/robertwtucker/para-vault-mcp/issues/108), which holds the scope and acceptance criteria.
-- `~/vault/1-Projects/Claude Deep-Dive Presentation/Claude Deep-Dive — Presentation Design.md`, which explains why this is due before 6 Jan 2027 and why non-developers on Desktop are the audience.
 - The MCPB manifest spec: https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md
 
 ## Global Constraints
@@ -317,8 +316,8 @@ Expected: Claude calls `find_project` and names "Backyard Herb Garden".
 - [ ] **Step 3: Personal laptop. Confirm the built-in Node works.** In Settings → Extensions → Advanced, turn "Use built-in Node.js for MCP" on, restart Desktop, and repeat the Step 2 question.
 Expected: same answer. Record the built-in Node version that Desktop shows. If it's older than 22, the extension refuses to install or fails to start. That's a blocker to raise before the release, because non-developers won't have a system Node to fall back on.
 
-- [ ] **Step 4: Work laptop. Repeat Step 1.**
-Expected: either it installs, which answers the Enterprise extension-policy question early, or an admin block message appears. Record which, and update the Deep-Dive project's call-to-action risk in the vault.
+- [ ] **Step 4: Managed (org-administered) machine. Repeat Step 1.**
+Expected: either it installs or an admin block message appears. Record which: this tells you whether managed-org Desktop installs allow extensions.
 
 - [ ] **Step 5: Open the PR**
 
