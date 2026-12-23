@@ -85,3 +85,11 @@ jobs:
           echo "$out"
           grep -q '"supportedVersions":\["2026-07-28"\]' <<< "$out"
           grep -q 'skill://daily-review/SKILL.md' <<< "$out"
+
+      # The Desktop Extension bundle must run from outside the repo, on real
+      # node_modules: staged inside it, Node would quietly resolve a missing
+      # dependency from the repo's own node_modules. The install is
+      # network-bound, so it runs on one matrix leg only.
+      - name: Smoke-test staged .mcpb bundle
+        if: matrix.node-version == 22
+        run: pnpm mcpb:validate && MCPB_BUNDLE_TEST=1 pnpm vitest run test/mcpb-bundle.test.ts
