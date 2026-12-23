@@ -1,0 +1,68 @@
+{
+  "manifest_version": "0.3",
+  "name": "para-vault-mcp",
+  "display_name": "PARA Vault",
+  "version": "0.7.0",
+  "description": "MCP server exposing a PARA-method Obsidian vault as structured tools.",
+  "long_description": "PARA organizes your notes into Projects, Areas, Resources and an Archive, with a daily note for what you did each day. This extension lets Claude read your active projects and their next actions, and write captures and work-log entries to today's note, so it starts each conversation knowing where your work stands.",
+  "author": {
+    "name": "Robert Tucker",
+    "url": "https://github.com/robertwtucker"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/robertwtucker/para-vault-mcp"
+  },
+  "homepage": "https://github.com/robertwtucker/para-vault-mcp",
+  "support": "https://github.com/robertwtucker/para-vault-mcp/issues",
+  "icon": "assets/logo.png",
+  "license": "MIT",
+  "keywords": ["obsidian", "para", "productivity", "notes"],
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/dist/index.js"],
+      "env": {
+        "OBSIDIAN_VAULT_PATH": "${user_config.vault_path}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "find_project",
+      "description": "List the projects in 1-Projects/, with optional filtering, sorting and a limit."
+    },
+    {
+      "name": "next_action",
+      "description": "Return a project's next action, falling back to its top unchecked task."
+    },
+    {
+      "name": "capture",
+      "description": "Append an idea, URL or note to today's daily-note Captures section."
+    },
+    {
+      "name": "log_work",
+      "description": "Append a work-log entry to today's daily-note Work Log section."
+    },
+    {
+      "name": "daily_review_status",
+      "description": "Report today's daily-review state: the daily note, inbox items, the previous note and end-of-day checks."
+    }
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "node": ">=22"
+    }
+  },
+  "user_config": {
+    "vault_path": {
+      "type": "directory",
+      "title": "Obsidian vault folder",
+      "description": "The folder that holds your PARA vault (the one containing 0-Inbox and 1-Projects).",
+      "required": true
+    }
+  }
+}
