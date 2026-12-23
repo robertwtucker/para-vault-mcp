@@ -9,32 +9,33 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 /**
  * Lays out the Desktop Extension bundle in `outDir`, ready for `mcpb pack`:
- * the built server, the bundled skills, the manifest and its icon, and the
- * production dependencies. Dependencies come from npm, not pnpm, because npm
- * writes real directories and pnpm's symlinked node_modules breaks once zipped.
+ * the npm package's files (dist/, skills/, docs), the production dependencies,
+ * and the manifest with its icon. Dependencies come from `pnpm deploy`, so they
+ * are exactly the versions pnpm-lock.yaml resolves. The hoisted linker writes
+ * real directories, because the default symlinked layout breaks once zipped.
  * Expects `pnpm build` to have produced dist/.
  */
 export async function stageMcpb(repoRoot: string, outDir: string): Promise<void> {
   await rm(outDir, { recursive: true, force: true });
-  await mkdir(outDir, { recursive: true });
 
-  for (const entry of ["dist", "skills", "manifest.json", "LICENSE", "README.md"]) {
-    await cp(path.join(repoRoot, entry), path.join(outDir, entry), { recursive: true });
-  }
-  await mkdir(path.join(outDir, "assets"));
-  await cp(path.join(repoRoot, "assets/logo.png"), path.join(outDir, "assets/logo.png"));
-
-  const pkg = JSON.parse(await readFile(path.join(repoRoot, "package.json"), "utf8"));
-  delete pkg.devDependencies;
-  delete pkg.scripts;
-  delete pkg.packageManager;
-  await writeFile(path.join(outDir, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
-
-  execFileSync("npm", ["install", "--omit=dev", "--ignore-scripts", "--no-bin-links", "--no-package-lock", "--no-audit", "--no-fund"], {
-    cwd: outDir,
+  execFileSync("pnpm", ["deploy", "--prod", "--config.node-linker=hoisted", outDir], {
+    cwd: repoRoot,
     stdio: "inherit",
     shell: process.platform === "win32",
   });
+  // Command shims are symlinks, and the server never runs them.
+  await rm(path.join(outDir, "node_modules/.bin"), { recursive: true, force: true });
+
+  await cp(path.join(repoRoot, "manifest.json"), path.join(outDir, "manifest.json"));
+  await mkdir(path.join(outDir, "assets"), { recursive: true });
+  await cp(path.join(repoRoot, "assets/logo.png"), path.join(outDir, "assets/logo.png"));
+
+  const pkgPath = path.join(outDir, "package.json");
+  const pkg = JSON.parse(await readFile(pkgPath, "utf8"));
+  delete pkg.devDependencies;
+  delete pkg.scripts;
+  delete pkg.packageManager;
+  await writeFile(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

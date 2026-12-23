@@ -21,6 +21,35 @@ function findSymlinks(dir: string, rel = ""): string[] {
 const readJson = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 
 /**
+ * `name@version` for every package the lockfile resolves (its `packages:` keys).
+ * pnpm 12 lockfiles hold more than one YAML document, each with its own
+ * `packages:` section, so every section is read.
+ */
+function lockfilePackages(lockfile: string): Set<string> {
+  const sections = lockfile.split(/^packages:$/m).slice(1).map((s) => s.split(/^\S/m)[0]!);
+  return new Set(
+    sections.flatMap((section) =>
+      [...section.matchAll(/^ {2}'?(@?[^@\s']+)@([^(:'\s]+)/gm)].map((m) => `${m[1]}@${m[2]}`),
+    ),
+  );
+}
+
+/** `name@version` for every package installed under `nodeModules`, nested ones included. */
+function installedPackages(nodeModules: string): string[] {
+  return readdirSync(nodeModules, { withFileTypes: true }).flatMap((entry) => {
+    if (!entry.isDirectory() || entry.name.startsWith(".")) return [];
+    const dirs = entry.name.startsWith("@")
+      ? readdirSync(path.join(nodeModules, entry.name)).map((n) => path.join(nodeModules, entry.name, n))
+      : [path.join(nodeModules, entry.name)];
+    return dirs.flatMap((dir) => {
+      const { name, version } = readJson(path.join(dir, "package.json"));
+      const nested = path.join(dir, "node_modules");
+      return [`${name}@${version}`, ...(existsSync(nested) ? installedPackages(nested) : [])];
+    });
+  });
+}
+
+/**
  * Stages the Desktop Extension bundle outside the repo and runs it from there.
  * Staging inside the repo would let Node resolve a missing dependency from the
  * repo's own node_modules by walking up parent directories, hiding the gap.
@@ -58,6 +87,13 @@ describe.skipIf(!process.env.MCPB_BUNDLE_TEST)("staged .mcpb bundle", () => {
   });
 
   it("has no symlinks anywhere in the tree", () => expect(findSymlinks(stageDir)).toEqual([]));
+
+  it("installs only package versions the lockfile resolves", () => {
+    const locked = lockfilePackages(readFileSync(path.join(REPO, "pnpm-lock.yaml"), "utf8"));
+    const installed = installedPackages(path.join(stageDir, "node_modules"));
+    expect(installed.length).toBeGreaterThan(0);
+    expect(installed.filter((p) => !locked.has(p))).toEqual([]);
+  });
 
   it("strips dev-only fields from the staged package.json", () => {
     const p = readJson(path.join(stageDir, "package.json"));

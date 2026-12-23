@@ -129,17 +129,21 @@ jobs:
         run: ./mcp-publisher publish
 
   mcpb:
-    name: Attach Desktop Extension (.mcpb)
+    name: Build Desktop Extension (.mcpb)
     # After npm, so a failed publish never leaves a dangling extension on the release.
     needs: publish
     runs-on: ubuntu-latest
 
+    # Installs and runs dependency code, so it gets a read-only token. The
+    # write-scoped upload happens in mcpb-upload, which runs nothing from npm.
     permissions:
-      contents: write
+      contents: read
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -167,8 +171,29 @@ jobs:
       - name: Pack
         run: pnpm mcpb:pack
 
+      - name: Hand the bundle to the upload job
+        uses: actions/upload-artifact@v7
+        with:
+          name: mcpb
+          path: build/para-vault-mcp.mcpb
+          if-no-files-found: error
+
+  mcpb-upload:
+    name: Attach Desktop Extension to the release
+    needs: mcpb
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the bundle
+        uses: actions/download-artifact@v8
+        with:
+          name: mcpb
+
       # A stable asset name keeps releases/latest/download/para-vault-mcp.mcpb working.
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" build/para-vault-mcp.mcpb --clobber
+        run: gh release upload "$GITHUB_REF_NAME" para-vault-mcp.mcpb --clobber --repo "$GITHUB_REPOSITORY"
