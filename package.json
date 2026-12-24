@@ -26,7 +26,8 @@
     "prepublishOnly": "pnpm run build",
     "mcpb:validate": "mcpb validate manifest.json",
     "mcpb:stage": "pnpm build && tsx scripts/stage-mcpb.ts build/mcpb",
-    "mcpb:pack": "pnpm run mcpb:stage && mcpb pack build/mcpb build/para-vault-mcp.mcpb"
+    "mcpb:pack": "pnpm run mcpb:stage && mcpb pack build/mcpb build/para-vault-mcp.mcpb",
+    "demo-vault": "tsx scripts/stamp-demo-vault.ts"
   },
   "engines": {
     "node": ">=22"
