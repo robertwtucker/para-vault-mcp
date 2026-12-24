@@ -103,6 +103,9 @@ describe("examples/demo-vault, stamped for 2027-01-06", () => {
     );
     expect(by["Route Insights Launch Brief"]?.due).toBe("2027-01-08");
     expect(read("1-Projects/Maps API Migration Spike/_project.md")).toMatch(/^## Open question$/m);
+    expect(read("_system/PARA-conventions.md")).toContain(
+      "copy `Templates/Project.md` to `1-Projects/<Name>/_project.md`",
+    );
   });
 
   it("has five weekday daily notes, back:4 through back:0, with matching weekday headers", () => {
