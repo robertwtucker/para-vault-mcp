@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-24
+
+v0.8 installs in one click and comes with a vault to try it on. Until now, using the server meant editing a client's config file, having Node installed, and owning a PARA vault already shaped the way the server expects. Claude Desktop now installs it as a `.mcpb` Desktop Extension that asks for the vault folder and runs on Desktop's own Node. Anyone without a vault of their own can download the Waypoint demo vault, a product team's week of projects, daily notes and templates, and ask Claude where they stand. The server is also listed on the official MCP Registry.
+
 ### Added
 
 - **One-click Claude Desktop install (`.mcpb` Desktop Extension).** A root `manifest.json` (MCPB manifest 0.3) gives Desktop the publisher metadata a plain `mcpServers` entry can't: the plugin page shows "Robert Tucker" in place of "Unknown developer", plus the PARA Vault icon, now exported with a transparent background so it reads on light and dark themes. Installing prompts for the vault folder (a `directory` `user_config` passed through as `OBSIDIAN_VAULT_PATH`), so there's no config file to edit, and Desktop runs the server on its built-in Node, so there's nothing to install. `pnpm mcpb:pack` stages the bundle with `pnpm deploy` (the exact lockfile versions, in real directories) and writes `build/para-vault-mcp.mcpb`. The release workflow attaches it under that same name every time, so `releases/latest/download/para-vault-mcp.mcpb` always points at the newest one. A unit test keeps the manifest's version, Node range, entry point and tool list in step with `package.json` and the server. CI stages the bundle outside the repo and runs it from there against a vault path with a space in it, failing on any symlink or any version the lockfile doesn't resolve. The release job that runs dependency code holds only a read-only token; a separate job attaches the artifact. The README now leads Claude Desktop with the extension and keeps the `npx` config as the fallback (#108).
@@ -193,7 +197,8 @@ Initial release — five tools, MIT-licensed, validated end-to-end against a rea
 - Claude Code and Desktop installation instructions in README.
 - PARA vault conventions documented in README.
 
-[Unreleased]: https://github.com/robertwtucker/para-vault-mcp/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/robertwtucker/para-vault-mcp/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.8.0
 [0.7.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.7.0
 [0.6.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.6.0
 [0.5.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.5.0
