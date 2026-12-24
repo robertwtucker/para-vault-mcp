@@ -105,6 +105,13 @@ describe("stampVault and zipVault", () => {
     expect(existsSync(path.join(out, "a/2026-12-21.md"))).toBe(true);
   });
 
+  it("refuses a source folder with no files instead of stamping an empty vault", async () => {
+    await expect(stampVault(path.join(tmp, "missing"), out, { today: T })).rejects.toThrow(
+      /no files/,
+    );
+    expect(existsSync(out)).toBe(false);
+  });
+
   it.skipIf(!hasZip)("zips under the output folder's name, dot-folder included", async () => {
     await stampVault(src, out, { today: T });
     zipVault(out, zipFile);

@@ -75,6 +75,7 @@ export async function stampVault(
   const sources = (await globby("**/*", { cwd: srcDir, dot: true, onlyFiles: true })).filter(
     (rel) => !rel.split("/").includes(".DS_Store"),
   );
+  if (sources.length === 0) throw new Error(`${srcDir} has no files to stamp`);
   const files = await Promise.all(
     sources.map(async (rel) => ({
       rel: stampText(rel, a, rel),

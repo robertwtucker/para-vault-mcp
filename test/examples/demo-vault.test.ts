@@ -1,0 +1,136 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { format } from "date-fns";
+import { globbySync } from "globby";
+import { parseDay, stampVault } from "../../scripts/stamp-demo-vault.js";
+import { runDoctor } from "../../src/doctor/run.js";
+import { exitCodeFor } from "../../src/doctor/report.js";
+import { loadVaultConfig, type VaultConfig } from "../../src/vault/config.js";
+import { findProjects } from "../../src/vault/projects.js";
+import { resolveDailyNoteSettings } from "../../src/vault/daily-settings.js";
+import { appendToSection } from "../../src/vault/daily.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const SRC = path.resolve(here, "../../examples/demo-vault");
+const TEMPLATE = "Templates/Daily Note.md";
+const T = parseDay("2027-01-06");
+
+let tmp: string;
+let VAULT: string;
+let cfg: VaultConfig;
+
+const allFiles = (dir: string) => globbySync("**/*", { cwd: dir, dot: true, onlyFiles: true }).sort();
+const read = (rel: string) => readFileSync(path.join(VAULT, rel), "utf8");
+
+beforeAll(async () => {
+  tmp = mkdtempSync(path.join(os.tmpdir(), "demo-vault-"));
+  VAULT = path.join(tmp, "Waypoint Demo Vault");
+  await stampVault(SRC, VAULT, { today: T });
+  cfg = await loadVaultConfig(VAULT);
+});
+
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+describe("examples/demo-vault, stamped for 2027-01-06", () => {
+  it("leaves no unstamped tokens in paths or contents", () => {
+    for (const rel of allFiles(VAULT)) {
+      expect(rel).not.toMatch(/\{\{(back|ahead):/);
+      expect(read(rel), rel).not.toMatch(/\{\{(back|ahead):/);
+    }
+  });
+
+  it("passes doctor with no warnings", async () => {
+    const r = await runDoctor({ vaultPathRaw: VAULT, nodeVersion: "22.0.0", now: T });
+    expect(r.filter((x) => x.status === "warn").map((x) => x.label)).toEqual([]);
+    expect(exitCodeFor(r)).toBe(0);
+  });
+
+  it("has three active projects, each with a next action", async () => {
+    const { projects } = await findProjects(VAULT, cfg, { status: "active", now: T });
+    expect(projects.map((p) => p.name).sort()).toEqual([
+      "Maps API Migration Spike",
+      "Offline Mode Spec",
+      "Route Insights Launch Brief",
+    ]);
+    for (const p of projects) expect(p.nextAction).toBeTruthy();
+  });
+
+  it("pins the role-specific facts", async () => {
+    const { projects } = await findProjects(VAULT, cfg, { status: "active", now: T });
+    const by = Object.fromEntries(projects.map((p) => [p.name, p]));
+    expect(by["Offline Mode Spec"]?.nextAction).toBe(
+      "Nudge Dana for her review of the offline mode spec",
+    );
+    expect(by["Route Insights Launch Brief"]?.nextAction).toBe(
+      "Draft the positioning section of the launch brief",
+    );
+    expect(by["Maps API Migration Spike"]?.nextAction).toBe(
+      "Find out whether batch geocoding stays under the new API's rate limit",
+    );
+    expect(read("1-Projects/Offline Mode Spec/_project.md")).toContain(
+      "- [ ] Spec review sign-off → waiting on Dana (Support lead)",
+    );
+    expect(by["Route Insights Launch Brief"]?.due).toBe("2027-01-08");
+    expect(read("1-Projects/Maps API Migration Spike/_project.md")).toMatch(/^## Open question$/m);
+  });
+
+  it("has five weekday daily notes, back:4 through back:0, with matching weekday headers", () => {
+    const names = readdirSync(path.join(VAULT, "0-Inbox/Daily")).sort();
+    expect(names).toEqual([
+      "2026-12-17.md",
+      "2026-12-18.md",
+      "2026-12-21.md",
+      "2026-12-22.md",
+      "2026-12-23.md",
+    ]);
+    for (const name of names) {
+      const date = name.replace(/\.md$/, "");
+      const h1 = read(`0-Inbox/Daily/${name}`).match(/^# (.+)$/m)?.[1];
+      expect(h1).toBe(`${date} — ${format(parseDay(date), "EEEE")}`);
+    }
+  });
+
+  it("puts something in every PARA folder and the inbox", () => {
+    for (const folder of ["2-Areas", "3-Resources", "4-Archive"]) {
+      expect(allFiles(path.join(VAULT, folder)).length, folder).toBeGreaterThan(0);
+    }
+    const inbox = allFiles(path.join(VAULT, "0-Inbox")).filter((f) => !f.startsWith("Daily/"));
+    expect(inbox.length).toBeGreaterThan(0);
+  });
+
+  it("ships daily-notes.json that the server resolves to the conventions defaults", async () => {
+    const s = await resolveDailyNoteSettings(VAULT, cfg);
+    expect([s.source, s.folder, s.template, s.momentFormat]).toEqual([
+      "obsidian",
+      "0-Inbox/Daily",
+      "Templates/Daily Note.md",
+      "YYYY-MM-DD",
+    ]);
+  });
+
+  it("keeps the daily-note template byte-identical to the fixture", () => {
+    const fixture = path.resolve(here, "../fixtures/vault", TEMPLATE);
+    expect(readFileSync(path.join(VAULT, TEMPLATE)).equals(readFileSync(fixture))).toBe(true);
+  });
+
+  it("stamps deterministically", async () => {
+    const again = path.join(tmp, "again");
+    await stampVault(SRC, again, { today: T });
+    const files = allFiles(VAULT);
+    expect(allFiles(again)).toEqual(files);
+    for (const rel of files) {
+      expect(readFileSync(path.join(again, rel)).equals(readFileSync(path.join(VAULT, rel))), rel).toBe(
+        true,
+      );
+    }
+  });
+
+  // Last: it writes today's note into the stamped vault.
+  it("lets log_work create today's note in the daily folder", async () => {
+    await appendToSection(VAULT, T, cfg.workLogSection, "- demo", cfg);
+    expect(existsSync(path.join(VAULT, "0-Inbox/Daily/2027-01-06.md"))).toBe(true);
+  });
+});
