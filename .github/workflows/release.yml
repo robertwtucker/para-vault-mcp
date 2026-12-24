@@ -135,7 +135,7 @@ jobs:
     runs-on: ubuntu-latest
 
     # Installs and runs dependency code, so it gets a read-only token. The
-    # write-scoped upload happens in mcpb-upload, which runs nothing from npm.
+    # write-scoped upload happens in release-assets, which runs nothing from npm.
     permissions:
       contents: read
 
@@ -178,9 +178,53 @@ jobs:
           path: build/para-vault-mcp.mcpb
           if-no-files-found: error
 
-  mcpb-upload:
-    name: Attach Desktop Extension to the release
-    needs: mcpb
+  demo-vault:
+    name: Build demo vault (.zip)
+    # After npm, like the extension, so a failed publish attaches nothing.
+    needs: publish
+    runs-on: ubuntu-latest
+
+    # Runs dependency code (tsx, vitest), so it gets a read-only token too.
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test the stamper and the vault
+        run: pnpm vitest run test/scripts/stamp-demo-vault.test.ts test/examples/demo-vault.test.ts
+
+      # No --today: the vault is stamped for the release day.
+      - name: Stamp and zip
+        run: pnpm demo-vault --out "build/demo-vault/Waypoint Demo Vault" --zip build/para-vault-demo-vault.zip
+
+      - name: Check the zip keeps the Obsidian settings
+        run: unzip -l build/para-vault-demo-vault.zip | grep -q "Waypoint Demo Vault/.obsidian/daily-notes.json"
+
+      - name: Hand the zip to the upload job
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-vault
+          path: build/para-vault-demo-vault.zip
+          if-no-files-found: error
+
+  release-assets:
+    name: Attach the extension and demo vault to the release
+    needs: [mcpb, demo-vault]
     runs-on: ubuntu-latest
 
     permissions:
@@ -192,8 +236,14 @@ jobs:
         with:
           name: mcpb
 
-      # A stable asset name keeps releases/latest/download/para-vault-mcp.mcpb working.
+      - name: Download the demo vault
+        uses: actions/download-artifact@v8
+        with:
+          name: demo-vault
+
+      # Stable asset names keep the releases/latest/download/ links working for
+      # para-vault-mcp.mcpb and para-vault-demo-vault.zip.
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" para-vault-mcp.mcpb --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$GITHUB_REF_NAME" para-vault-mcp.mcpb para-vault-demo-vault.zip --clobber --repo "$GITHUB_REPOSITORY"

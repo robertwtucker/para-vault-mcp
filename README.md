@@ -153,6 +153,18 @@ npx -y @robertwtucker/para-vault-mcp@latest doctor
 
 Point your MCP client's `OBSIDIAN_VAULT_PATH` at the same folder and ask for a daily review. The starter vault is not in the npm package.
 
+### Demo vault
+
+For a fuller example, download [`para-vault-demo-vault.zip`](https://github.com/robertwtucker/para-vault-mcp/releases/latest/download/para-vault-demo-vault.zip) from the latest release. It unzips to `Waypoint Demo Vault`, the vault of someone on the product team at Waypoint, a fictional route-planning app for delivery fleets. It has three active projects (a feature spec waiting on a review, a launch brief with a draft due, and a technical spike with an open question), a week of daily notes before a holiday break, a meeting note, inbox items, areas and an archived project. Point the server at the unzipped folder and ask: "It's my first day back after the holidays. Where do I stand on my projects?"
+
+The vault's dates are relative. The release copy is stamped for the release day, with the history set two weeks earlier. To stamp a fresh copy for another day, clone the repo and run:
+
+```sh
+pnpm demo-vault --out "build/Waypoint Demo Vault" --today 2027-01-06 --zip build/para-vault-demo-vault.zip
+```
+
+`--today` defaults to today and `--zip` is optional. `--force` replaces an earlier stamp, and refuses any folder the command didn't create. `examples/demo-vault/` is the source with date placeholders in place of dates, not a usable vault.
+
 ## Configuration
 
 One required environment variable:
