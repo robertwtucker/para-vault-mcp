@@ -140,15 +140,17 @@ describe("examples/demo-vault, stamped for 2027-01-06", () => {
   });
 
   // Opening the source folder in Obsidian writes app.json, workspace.json and
-  // others, and can rewrite daily-notes.json; none of that may ship (#121).
-  it("ships only the exact daily-notes.json in the source's .obsidian folder", () => {
+  // others, and can rewrite daily-notes.json or templates.json; none of that
+  // may ship (#121).
+  it("ships only the exact daily-notes.json and templates.json in the source's .obsidian folder", () => {
     const dir = path.join(SRC, ".obsidian");
-    expect(readdirSync(dir)).toEqual(["daily-notes.json"]);
+    expect(readdirSync(dir).sort()).toEqual(["daily-notes.json", "templates.json"]);
     expect(JSON.parse(readFileSync(path.join(dir, "daily-notes.json"), "utf8"))).toEqual({
       folder: "0-Inbox/Daily",
       format: "YYYY-MM-DD",
       template: "Templates/Daily Note",
     });
+    expect(JSON.parse(readFileSync(path.join(dir, "templates.json"), "utf8"))).toEqual({ folder: "Templates" });
   });
 
   it("keeps the daily-note template byte-identical to the fixture", () => {
