@@ -41,8 +41,12 @@ Restart Claude Code, then run `/mcp` — you should see `para-vault` listed with
 Install the Desktop Extension:
 
 1. Download [`para-vault-mcp.mcpb`](https://github.com/robertwtucker/para-vault-mcp/releases/latest/download/para-vault-mcp.mcpb) from the latest release.
-2. Open it: double-click the file, or use **Settings → Extensions → Install Extension**.
-3. Pick your vault folder when prompted.
+2. Double-click the file, review the install page, and click **Install**.
+3. Pick your vault folder when prompted. To change it later, use **Configure** on the extension's page.
+4. Open the extension's page (**Settings → Desktop app → Extensions → Manage → PARA Vault**) and turn on **Enabled**. The extension installs disabled.
+5. On the same page, under **Tool permissions**, choose **Always allow** for the tools. If you'd rather confirm each write, set `log_work` and `capture` to **Needs approval**.
+
+If you already run this server through `claude_desktop_config.json`, remove that entry first and restart Desktop. Otherwise Claude sees each tool twice and may call the old one.
 
 No Node install is needed: Claude Desktop runs the extension on its built-in Node, and no config file needs editing. Some organizations block extension installs; if yours does, use the manual config below.
 
