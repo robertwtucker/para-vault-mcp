@@ -237,7 +237,8 @@ Any unspecified key keeps its default. Folder paths must resolve inside the vaul
 pnpm install         # install dependencies (lockfile-strict)
 pnpm test            # run the full test suite
 pnpm run typecheck   # tsc --noEmit
-pnpm run build       # clean + tsc; rebuilds dist/ hermetically
+pnpm run build       # clear dist/ + tsc; rebuilds dist/ hermetically
+pnpm run clean       # remove dist/ and build/ (stamped vaults, .mcpb)
 pnpm run dev         # run from source via tsx (no rebuild required)
 ```
 
