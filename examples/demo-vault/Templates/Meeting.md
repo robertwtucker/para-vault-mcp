@@ -4,7 +4,8 @@ created: "{{date:YYYY-MM-DD}}"
 tags: [meeting]
 ---
 
-# {{title}}
+# 
+<!-- Meeting title -->
 
 ## Prep
 - [ ] 
