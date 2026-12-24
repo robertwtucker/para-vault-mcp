@@ -8,7 +8,7 @@ tags: [daily]
 
 ## Morning Intention
 <!-- What's the one thing that would make today a success? -->
-Line up the offline spec review before people start leaving for the holidays.
+Line up the offline spec review before people start leaving for the break.
 
 ## Captures
 <!-- Quick thoughts, ideas, links — process during review -->

@@ -19,7 +19,7 @@ Get the offline mode spec to a draft I'd be happy to show Support.
 ## Work Log
 <!-- What did you actually do today? -->
 - **Offline Mode Spec:** folded Priya's engineering comments into draft v2. Rewrote the sync section so the driver's device wins on delivery status and dispatch wins on route changes.
-- **Route Insights Launch Brief:** kickoff with Sam (marketing lead). Agreed on the outline and that the first full draft is due {{ahead:2}}, the first Friday back.
+- **Route Insights Launch Brief:** kickoff with Sam (marketing lead). Agreed on the outline and that the first full draft is due {{ahead:2}}, two days into the first week back.
 
 ## End-of-Day Check
 - [x] Inbox processed

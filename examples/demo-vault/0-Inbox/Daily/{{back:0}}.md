@@ -19,7 +19,7 @@ Leave every project with a clear next step before the break.
 <!-- What did you actually do today? -->
 - **Maps API Migration Spike:** asked the provider's support whether a batch call counts as one request or one per address. No answer yet. If none comes, time a 5,000-address batch in the sandbox.
 - **Offline Mode Spec:** nothing from Dana before she left. Review still pending.
-- Updated Release Planning: offline mode moves to the February release if the spec is signed off by mid-January.
+- Updated Release Planning: offline mode moves to the release after next if the spec is signed off in the first two weeks back.
 
 ## End-of-Day Check
 - [x] Inbox processed

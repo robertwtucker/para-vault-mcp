@@ -12,7 +12,7 @@ Get the offline spec in front of Dana before she's out.
 
 ## Captures
 <!-- Quick thoughts, ideas, links — process during review -->
-- Dana is out from tomorrow until after the new year. Nudge her first thing back.
+- Dana is out from tomorrow until after the break. Nudge her first thing back.
 - Sam wants the positioning section to say how Route Insights beats a spreadsheet export.
 
 

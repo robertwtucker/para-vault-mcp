@@ -6,7 +6,7 @@ tags: [idea, waypoint]
 
 # Idea — driver ETA notifications
 
-From Lena's call with a courier customer: text the recipient when the driver is three stops away, with a live tracking link. Two customers asked for this in December (see [[Customer Feedback]]).
+From Lena's call with a courier customer: text the recipient when the driver is three stops away, with a live tracking link. Two customers asked for it this month (see [[Customer Feedback]]).
 
 Before this becomes a project:
 
