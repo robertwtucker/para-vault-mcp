@@ -106,6 +106,11 @@ describe("examples/demo-vault, stamped for 2027-01-06", () => {
     expect(read("_system/PARA-conventions.md")).toContain(
       "copy `Templates/Project.md` to `1-Projects/<Name>/_project.md`",
     );
+    // The server's tools can't create files; an agent with only these tools
+    // must hand the steps to the user, not write the template elsewhere.
+    expect(read("_system/PARA-conventions.md")).toContain(
+      "If you can't write files, give the user these steps instead of writing the template anywhere else.",
+    );
   });
 
   it("has five weekday daily notes, back:4 through back:0, with matching weekday headers", () => {
