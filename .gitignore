@@ -9,8 +9,10 @@ coverage
 .superpowers/
 build
 
-# Obsidian writes app.json, workspace.json and others when this folder is opened
-# as a vault. Only daily-notes.json and templates.json ship (#121).
+# Obsidian writes workspace.json and others when this folder is opened as a vault,
+# and rewrites app.json when a setting changes. Only app.json (new notes go to the
+# inbox), daily-notes.json and templates.json ship, with exact contents (#121).
 examples/demo-vault/.obsidian/*
 !examples/demo-vault/.obsidian/daily-notes.json
 !examples/demo-vault/.obsidian/templates.json
+!examples/demo-vault/.obsidian/app.json
