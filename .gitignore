@@ -8,3 +8,8 @@ coverage
 .claude/settings.local.json
 .superpowers/
 build
+
+# Obsidian writes app.json, workspace.json and others when this folder is opened
+# as a vault. Only daily-notes.json ships (#121).
+examples/demo-vault/.obsidian/*
+!examples/demo-vault/.obsidian/daily-notes.json
