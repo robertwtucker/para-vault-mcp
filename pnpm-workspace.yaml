@@ -1,2 +1,8 @@
 allowBuilds:
   esbuild: false
+
+# external-editor@3.1.0 (via @anthropic-ai/mcpb > @inquirer/prompts@6) is its
+# last release and pins tmp ^0.0.33, which has GHSA-52f5-9888-hmc6 and
+# GHSA-ph9p-34f9-6g65. It only calls tmp.tmpNameSync, which 0.2.x keeps.
+overrides:
+  external-editor>tmp: ^0.2.6
