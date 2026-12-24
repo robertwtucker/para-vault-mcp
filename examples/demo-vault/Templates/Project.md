@@ -10,7 +10,8 @@ next-action: ""
 tags: []
 ---
 
-# {{title}}
+# 
+<!-- Project name: the same as its folder in 1-Projects -->
 
 ## Goal
 <!-- What does "done" look like? One clear sentence. -->

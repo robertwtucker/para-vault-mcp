@@ -1,6 +1,6 @@
 # Demo vault templates — short design
 
-**Date:** 2026-12-24 · **Status:** draft for approval · **Related:** #120 (demo vault), #124 (`create_project` tool, deferred)
+**Date:** 2026-12-24 · **Status:** approved · **Related:** #120 (demo vault), #124 (`create_project` tool, deferred)
 
 ## Intent
 
@@ -39,10 +39,11 @@ Only the daily-note template is shared, and a test pins both example copies to t
   - **Resource:** summary, key takeaways, notes, related.
   - **Meeting:** the Templater script removed. Frontmatter `type: meeting`, `created: "{{date:YYYY-MM-DD}}"`, `tags: [meeting]`. Body: Prep, Attendees, Agenda, Notes, Action items, with no named attendee.
   - **Existing meeting note:** drop `attendees:` from the frontmatter of the demo's one meeting note, so it matches the template. Its body already names who attended.
+  - **Headings:** Area, Idea and Resource open with `# {{title}}`. Project and Meeting open with an empty `# ` and a comment prompt instead, because `{{title}}` is the file name: `_project` for a project and `<date> - <Title>` for a meeting note.
   - Placeholders are limited to `{{title}}` and `{{date:…}}`, which Obsidian's built-in plugin expands. The stamp engine only touches `{{back:…}}` and `{{ahead:…}}`, so these survive stamping unchanged.
 - **Comment prompts:** keep the maintainer's `<!-- … -->` prompts verbatim. They're what make a template useful to someone new. Obsidian shows them only in edit mode, and Claude reads them because the server reads files raw. One exception: Area's "Updated during weekly review" becomes "Updated when you review this area", because the demo vault has no weekly review.
 - **Obsidian setting (builder's call):** ship `.obsidian/templates.json` set to `{"folder": "Templates"}`, so "Insert template" works on first open. This extends #121's exactness test from one allowed file to exactly two, and adds a second `.gitignore` exception.
-- **Conventions file:** one added line in the body, which the agent reads: "To start a project, copy `Templates/Project.md` to `1-Projects/<Name>/_project.md` and fill in `goal` and `next-action`."
+- **Conventions file:** one added line in the body, which the agent reads: "To start a project, copy `Templates/Project.md` to `1-Projects/<Name>/_project.md`, put the project name in its heading, fill in `goal` and `next-action`, and replace each `{{date:…}}` placeholder with today's date. If you can't write files, give the user these steps instead of writing the template anywhere else. `Templates/` also has Area, Idea, Resource and Meeting templates."
 - **Docs:** add one sentence about the templates to the README's demo vault paragraph, and update the CHANGELOG's Unreleased entry.
 
 ## Tests (added to `test/examples/demo-vault.test.ts`)

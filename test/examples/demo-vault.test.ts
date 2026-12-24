@@ -104,7 +104,7 @@ describe("examples/demo-vault, stamped for 2027-01-06", () => {
     expect(by["Route Insights Launch Brief"]?.due).toBe("2027-01-08");
     expect(read("1-Projects/Maps API Migration Spike/_project.md")).toMatch(/^## Open question$/m);
     expect(read("_system/PARA-conventions.md")).toContain(
-      "copy `Templates/Project.md` to `1-Projects/<Name>/_project.md`",
+      "copy `Templates/Project.md` to `1-Projects/<Name>/_project.md`, put the project name in its heading",
     );
     // The server's tools can't create files; an agent with only these tools
     // must hand the steps to the user, not write the template elsewhere.
@@ -182,6 +182,16 @@ describe("examples/demo-vault, stamped for 2027-01-06", () => {
     expect(error).toBeUndefined();
     for (const key of ["status", "next-action", "due", "goal", "area", "updated"]) {
       expect(Object.keys(data), key).toContain(key);
+    }
+  });
+
+  // {{title}} is the file name: `_project` for a project and `<date> - <Title>`
+  // for a meeting note, neither of which is the heading a person wants.
+  it("leaves the project and meeting headings for the person to fill in", () => {
+    for (const name of ["Project", "Meeting"]) {
+      const text = readFileSync(path.join(SRC, `Templates/${name}.md`), "utf8");
+      expect(text, name).not.toContain("{{title}}");
+      expect(text, name).toMatch(/^# \n<!-- .+ -->$/m);
     }
   });
 
