@@ -1,5 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,10 +21,12 @@ import { loadVaultConfig, type VaultConfig } from "../../src/vault/config.js";
 import { findProjects } from "../../src/vault/projects.js";
 import { resolveDailyNoteSettings } from "../../src/vault/daily-settings.js";
 import { appendToSection } from "../../src/vault/daily.js";
+import { parseFrontmatter } from "../../src/vault/frontmatter.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(here, "../../examples/demo-vault");
 const TEMPLATE = "Templates/Daily Note.md";
+const TEMPLATES = ["Area", "Idea", "Meeting", "Project", "Resource"];
 const T = parseDay("2027-01-06");
 
 let tmp: string;
@@ -143,6 +154,68 @@ describe("examples/demo-vault, stamped for 2027-01-06", () => {
   it("keeps the daily-note template byte-identical to the fixture", () => {
     const fixture = path.resolve(here, "../fixtures/vault", TEMPLATE);
     expect(readFileSync(path.join(VAULT, TEMPLATE)).equals(readFileSync(fixture))).toBe(true);
+  });
+
+  it("ships the five note templates", () => {
+    expect(readdirSync(path.join(SRC, "Templates")).sort()).toEqual([
+      "Area.md",
+      "Daily Note.md",
+      "Idea.md",
+      "Meeting.md",
+      "Project.md",
+      "Resource.md",
+    ]);
+  });
+
+  it("gives the project template every key the server reads", () => {
+    const { data, error } = parseFrontmatter(readFileSync(path.join(SRC, "Templates/Project.md"), "utf8"));
+    expect(error).toBeUndefined();
+    for (const key of ["status", "next-action", "due", "goal", "area", "updated"]) {
+      expect(Object.keys(data), key).toContain(key);
+    }
+  });
+
+  it("uses no Templater code in any template", () => {
+    for (const name of [...TEMPLATES, "Daily Note"]) {
+      const rel = `Templates/${name}.md`;
+      expect(readFileSync(path.join(SRC, rel), "utf8"), rel).not.toContain("<%");
+    }
+  });
+
+  it("leaves the templates unchanged by stamping", () => {
+    for (const name of TEMPLATES) {
+      const rel = `Templates/${name}.md`;
+      expect(readFileSync(path.join(VAULT, rel)).equals(readFileSync(path.join(SRC, rel))), rel).toBe(true);
+    }
+  });
+
+  it("keeps the meeting note's frontmatter keys the same as the meeting template's", () => {
+    const keys = (file: string) => Object.keys(parseFrontmatter(readFileSync(file, "utf8")).data).sort();
+    const meetings = path.join(VAULT, "3-Resources/Meetings");
+    const [note] = readdirSync(meetings);
+    expect(keys(path.join(meetings, note!))).toEqual(keys(path.join(VAULT, "Templates/Meeting.md")));
+    expect(keys(path.join(VAULT, "Templates/Meeting.md"))).toEqual(["created", "tags", "type"]);
+  });
+
+  // What the conventions file tells an agent to do outside Obsidian: copy the
+  // template as is. Its unexpanded placeholders must not break anything.
+  it("lists a hand-copied project template as a project, without errors", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "demo-vault-copy-"));
+    try {
+      cpSync(VAULT, dir, { recursive: true });
+      mkdirSync(path.join(dir, "1-Projects/New Project"));
+      copyFileSync(path.join(dir, "Templates/Project.md"), path.join(dir, "1-Projects/New Project/_project.md"));
+      const { projects, parseFailures } = await findProjects(dir, cfg, { now: T });
+      const row = projects.find((p) => p.name === "New Project");
+      expect(row?.status).toBe("active");
+      expect(row?.frontmatterError).toBeUndefined();
+      expect(parseFailures).toEqual([]);
+      const r = await runDoctor({ vaultPathRaw: dir, nodeVersion: "22.0.0", now: T });
+      expect(r.filter((x) => x.status === "warn").map((x) => x.label)).toEqual([]);
+      expect(exitCodeFor(r)).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("stamps deterministically", async () => {

@@ -1,7 +1,6 @@
 ---
 type: meeting
 created: "{{back:1}}"
-attendees: [Priya, Marcus]
 tags: [meeting, offline-mode]
 ---
 
