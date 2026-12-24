@@ -3,7 +3,7 @@ type: project
 status: active
 created: "{{back:8}}"
 updated: "{{back:0}}"
-goal: "Decide whether geocoding can move to the new maps provider before the current API is retired in June"
+goal: "Decide whether geocoding can move to the new maps provider before the current API is retired in about six months"
 area: "Release Planning"
 next-action: "Find out whether batch geocoding stays under the new API's rate limit"
 tags: [waypoint, spike, dev]
@@ -11,7 +11,7 @@ tags: [waypoint, spike, dev]
 
 # Maps API Migration Spike
 
-Our current maps provider retires its v2 geocoding API in June. This spike answers one question before we commit to moving: can the new provider's API do everything we use today, at our volume, without breaking the nightly route build?
+Our current maps provider retires its v2 geocoding API in about six months. This spike answers one question before we commit to moving: can the new provider's API do everything we use today, at our volume, without breaking the nightly route build?
 
 ## Findings so far
 - **Accuracy:** 497 of 500 sample addresses match the current provider. The 3 misses are new-build subdivisions, which the new API resolves to the street.

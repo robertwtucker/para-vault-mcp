@@ -27,9 +27,9 @@ Draft v2 is with Dana (Support lead) for sign-off. She owns how Support explains
 - [x] Review prep with Priya and Marcus
 - [ ] Spec review sign-off → waiting on Dana (Support lead)
 - [ ] Nudge Dana for her review of the offline mode spec
-- [ ] Hand the signed-off spec to engineering for February sizing
+- [ ] Hand the signed-off spec to engineering for sizing
 
 ## Log
-- {{back:1}} — Sent Dana draft v2 and the three decisions. She's out until after the new year.
+- {{back:1}} — Sent Dana draft v2 and the three decisions. She's out until after the break.
 - {{back:2}} — Shared draft v2 with Priya and Marcus ahead of review prep.
 - {{back:4}} — Folded engineering comments into draft v2.

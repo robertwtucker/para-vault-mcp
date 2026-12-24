@@ -12,7 +12,7 @@ tags: [waypoint, launch, pmm]
 
 # Route Insights Launch Brief
 
-Route Insights is Waypoint's new reporting view for fleet managers: on-time rate by route, idle time at each stop, and the addresses that cost the most time. It ships with the January release. The brief is the one page everyone works from: who it's for, why it matters, what we say and where we say it.
+Route Insights is Waypoint's new reporting view for fleet managers: on-time rate by route, idle time at each stop, and the addresses that cost the most time. It ships with the next release. The brief is the one page everyone works from: who it's for, why it matters, what we say and where we say it.
 
 ## Brief outline
 - [x] Audience: fleet managers at delivery companies with 20 to 200 vehicles

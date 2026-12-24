@@ -42,6 +42,23 @@ describe("examples/demo-vault, stamped for 2027-01-06", () => {
     }
   });
 
+  // The zip carries no UTF-8 name flag (macOS zip can't set it, Info-ZIP doesn't
+  // by default), so a non-ASCII name arrives garbled in Windows' extractor.
+  it("keeps every file name ASCII so any unzip tool reads it", () => {
+    for (const rel of allFiles(VAULT)) expect(rel).toMatch(/^[\x20-\x7e]+$/);
+  });
+
+  // The release copy is stamped for any day of the year, so the prose can't
+  // name a month, weekday or season that the tokens don't produce.
+  it("names no calendar month, weekday or holiday in the source prose", () => {
+    const calendar =
+      /\b(January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|new year|holidays?|Christmas|quarter)\b/i;
+    for (const rel of allFiles(SRC)) {
+      const prose = readFileSync(path.join(SRC, rel), "utf8").replace(/\{\{[^}]*\}\}/g, "");
+      expect(prose.match(calendar)?.[0], rel).toBeUndefined();
+    }
+  });
+
   it("passes doctor with no warnings", async () => {
     const r = await runDoctor({ vaultPathRaw: VAULT, nodeVersion: "22.0.0", now: T });
     expect(r.filter((x) => x.status === "warn").map((x) => x.label)).toEqual([]);
