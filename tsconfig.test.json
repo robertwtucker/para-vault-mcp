@@ -13,7 +13,7 @@
     // vitest.config.ts as living outside it.
     "rootDir": "."
   },
-  "include": ["src/**/*", "test/**/*", "vitest.config.ts"],
+  "include": ["src/**/*", "test/**/*", "scripts/**/*", "vitest.config.ts"],
   // Must be restated, not inherited. `extends` carries the base config's
   // exclude — which lists "test" — and exclude filters whatever include
   // matches, so inheriting it silently drops every test file back out of the

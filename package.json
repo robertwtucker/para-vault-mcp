@@ -23,7 +23,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
-    "prepublishOnly": "pnpm run build"
+    "prepublishOnly": "pnpm run build",
+    "mcpb:validate": "mcpb validate manifest.json",
+    "mcpb:stage": "pnpm build && tsx scripts/stage-mcpb.ts build/mcpb",
+    "mcpb:pack": "pnpm run mcpb:stage && mcpb pack build/mcpb build/para-vault-mcp.mcpb"
   },
   "engines": {
     "node": ">=22"
@@ -44,6 +47,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@anthropic-ai/mcpb": "~2.1.2",
     "@types/node": "^26.1.0",
     "tsx": "^4.16.0",
     "typescript": "^7.0.2",
