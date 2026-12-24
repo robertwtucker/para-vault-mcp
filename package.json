@@ -16,8 +16,8 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "clean": "rm -rf dist",
-    "prebuild": "pnpm run clean",
+    "clean": "rm -rf dist build",
+    "prebuild": "rm -rf dist",
     "build": "tsc",
     "dev": "tsx src/index.ts",
     "test": "vitest run",
