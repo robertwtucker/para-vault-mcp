@@ -129,7 +129,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const usage =
     "usage: tsx scripts/stamp-demo-vault.ts --out <dir> [--today YYYY-MM-DD] [--break-days N] [--force] [--zip <file>]";
   try {
+    const args = process.argv.slice(2);
     const { values } = parseArgs({
+      args: args[0] === "--" ? args.slice(1) : args,
       options: {
         out: { type: "string" },
         today: { type: "string" },

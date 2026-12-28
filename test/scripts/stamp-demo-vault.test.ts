@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { format } from "date-fns";
 import {
   STAMP_MARKER,
@@ -118,5 +119,44 @@ describe("stampVault and zipVault", () => {
     const listing = execFileSync("unzip", ["-l", zipFile], { encoding: "utf8" });
     expect(listing).toContain(`${path.basename(out)}/.obsidian/daily-notes.json`);
     expect(listing).not.toContain(STAMP_MARKER);
+  });
+});
+
+
+describe("stamp demo vault CLI", () => {
+  const repo = fileURLToPath(new URL("../..", import.meta.url));
+  let tmp: string;
+
+  beforeEach(() => {
+    tmp = mkdtempSync(path.join(os.tmpdir(), "stamp-cli-"));
+  });
+
+  afterEach(() => rmSync(tmp, { recursive: true, force: true }));
+
+  it.each([false, true])("accepts CLI options (separator: %s)", (separator) => {
+    const out = path.join(tmp, "demo vault");
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--import", "tsx", "scripts/stamp-demo-vault.ts", ...(separator ? ["--"] : []),
+        "--out", out, "--today", "2027-01-06",
+      ],
+      { cwd: repo, encoding: "utf8" },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(path.join(out, STAMP_MARKER), "utf8")).toContain("2027-01-06");
+    expect(existsSync(path.join(out, "0-Inbox/Daily/2026-12-23.md"))).toBe(true);
+  });
+
+  it("still rejects unknown options after the separator", () => {
+    const out = path.join(tmp, "demo vault");
+    const result = spawnSync(
+      process.execPath,
+      ["--import", "tsx", "scripts/stamp-demo-vault.ts", "--", "--out", out, "--unknown"],
+      { cwd: repo, encoding: "utf8" },
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Unknown option '--unknown'");
+    expect(existsSync(out)).toBe(false);
   });
 });
