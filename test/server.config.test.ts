@@ -36,7 +36,9 @@ describe("end-to-end with non-default config", () => {
     const config = await loadVaultConfig(vault.path);
     const server = buildServer(vault.path, config);
     const result = await server.callTool("capture", { content: "Hello" });
-    expect(result.content[0]!.text).toContain("Captured to ## Inbox");
+    const receipt = JSON.parse(result.content[0]!.text);
+    expect(receipt.section).toBe("Inbox");
+    expect(receipt.path.startsWith("Journal/")).toBe(true);
     const ymd = format(new Date(), "yyyy-MM-dd");
     expect(existsSync(path.join(vault.path, "Journal", `${ymd}.md`))).toBe(true);
   });

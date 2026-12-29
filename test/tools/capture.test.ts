@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { captureTool } from "../../src/tools/capture.js";
+import { WRITE_TOOL_OUTPUT_SCHEMA } from "../../src/tools/receipt.js";
 import { DEFAULT_CONFIG } from "../../src/vault/config.js";
 import { makeTmpVault } from "../helpers/tmp-vault.js";
 import { dailyNotePath } from "../../src/vault/daily.js";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 describe("captureTool", () => {
   let vault: { path: string; cleanup: () => void };
@@ -17,11 +19,29 @@ describe("captureTool", () => {
       DEFAULT_CONFIG,
     );
     expect(result.content[0]?.type).toBe("text");
-    expect(result.content[0]!.text).toMatch(/Captures/);
+    const receipt = JSON.parse(result.content[0]!.text);
+    expect(receipt).toEqual(result.structuredContent);
+    expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(receipt).ok).toBe(true);
+    expect(receipt.section).toBe("Captures");
+    expect(receipt.position).toBe("prepend");
+    expect(receipt.line).toBe("- Saw an interesting MCP pattern today");
+    expect(receipt.createdDailyNote).toBe(true);
+    expect(receipt.path).toBe(
+      path.relative(vault.path, dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG)).split(path.sep).join("/"),
+    );
+    expect(receipt.bytes).toBe(Buffer.byteLength(receipt.line, "utf8"));
     const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
     const text = readFileSync(file, "utf8");
     const capIdx = text.indexOf("## Captures");
     expect(text.slice(capIdx)).toContain("- Saw an interesting MCP pattern today");
+  });
+
+  it("reports createdDailyNote false when today's note already exists", async () => {
+    await captureTool.handler({ content: "first" }, vault.path, DEFAULT_CONFIG);
+    const result = await captureTool.handler({ content: "second" }, vault.path, DEFAULT_CONFIG);
+    const receipt = WRITE_TOOL_OUTPUT_SCHEMA.parse(result.structuredContent);
+    expect(receipt.ok).toBe(true);
+    if (receipt.ok) expect(receipt.createdDailyNote).toBe(false);
   });
 
   it("does not double-prefix when content already starts with '- '", async () => {
@@ -35,7 +55,17 @@ describe("captureTool", () => {
   it("rejects content over 8KB to prevent runaway writes", async () => {
     const huge = "x".repeat(9000);
     const result = await captureTool.handler({ content: huge }, vault.path, DEFAULT_CONFIG);
-    expect(result.content[0]!.text).toMatch(/too large/i);
+    expect(result.isError).toBe(true);
+    const refusal = JSON.parse(result.content[0]!.text);
+    expect(refusal).toEqual(result.structuredContent);
+    expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(refusal)).toMatchObject({
+      ok: false,
+      reason: "too_large",
+      limitBytes: 8192,
+    });
+    expect(typeof refusal.message).toBe("string");
+    expect(refusal.message.length).toBeGreaterThan(0);
+    expect(existsSync(dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG))).toBe(false);
   });
 
   it("inserts new captures at the top of the section's bullet list", async () => {
