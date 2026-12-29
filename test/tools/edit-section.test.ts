@@ -249,6 +249,18 @@ describe("edit_section over tools/call", () => {
       },
     );
 
+    it.each(["## Log ## #", "## Log\t# #", "## C#"])(
+      "returns %j as it is in the note, and edits it when passed back",
+      async (heading) => {
+        writeFileSync(file, `## Log\n- one\n\n${heading}\n- two\n`);
+        const first = await edit({ heading });
+        expect(first).toMatchObject({ ok: true, heading, createdHeading: false });
+
+        expect(await edit({ heading: first.heading, content: "- y" })).toMatchObject({ ok: true, heading });
+        expect(readFileSync(file, "utf8")).toBe(`## Log\n- one\n\n${heading}\n- two\n- x\n- y\n`);
+      },
+    );
+
     it("does not report a heading as added when create_if_missing finds it", async () => {
       writeFileSync(file, "## Log\n- one\n");
       expect(await edit({ heading: "Log", create_if_missing: true })).toMatchObject({
