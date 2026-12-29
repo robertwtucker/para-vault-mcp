@@ -392,9 +392,9 @@ updated: 2026-08-01
 
     function vaultWithCorruption(): { path: string; cleanup: () => void } {
       const tmp = mkdtempSync(path.join(tmpdir(), "vault-corrupt-"));
-      mkdirSync(path.join(tmp, "1-Projects", "PC"), { recursive: true });
+      mkdirSync(path.join(tmp, "1-Projects", "Sample Project"), { recursive: true });
       mkdirSync(path.join(tmp, "1-Projects", "Healthy"), { recursive: true });
-      writeFileSync(path.join(tmp, "1-Projects", "PC", "_project.md"), CORRUPT);
+      writeFileSync(path.join(tmp, "1-Projects", "Sample Project", "_project.md"), CORRUPT);
       writeFileSync(path.join(tmp, "1-Projects", "Healthy", "_project.md"), HEALTHY);
       return { path: tmp, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
     }
@@ -416,7 +416,7 @@ updated: 2026-08-01
             now,
           });
           expect(projects.map((p) => p.name)).toEqual(["Healthy"]);
-          expect(parseFailures.map((f) => f.name)).toEqual(["PC"]);
+          expect(parseFailures.map((f) => f.name)).toEqual(["Sample Project"]);
           expect(parseFailures[0]!.error).toMatch(/bad indentation/);
         }
       } finally {
@@ -432,7 +432,7 @@ updated: 2026-08-01
           limit: 1,
         });
         expect(projects.map((p) => p.name)).toEqual(["Healthy"]);
-        expect(parseFailures.map((f) => f.name)).toEqual(["PC"]);
+        expect(parseFailures.map((f) => f.name)).toEqual(["Sample Project"]);
       } finally {
         v.cleanup();
       }
@@ -442,8 +442,8 @@ updated: 2026-08-01
       const v = vaultWithCorruption();
       try {
         const { projects, parseFailures } = await findProjects(v.path, DEFAULT_CONFIG);
-        expect(projects.map((p) => p.name).sort()).toEqual(["Healthy", "PC"]);
-        expect(parseFailures.map((f) => f.name)).toEqual(["PC"]);
+        expect(projects.map((p) => p.name).sort()).toEqual(["Healthy", "Sample Project"]);
+        expect(parseFailures.map((f) => f.name)).toEqual(["Sample Project"]);
       } finally {
         v.cleanup();
       }
@@ -453,7 +453,7 @@ updated: 2026-08-01
       const v = vaultWithCorruption();
       try {
         const { parseFailures } = await findProjects(v.path, DEFAULT_CONFIG);
-        expect(parseFailures[0]!.path).toBe(path.join(v.path, "1-Projects", "PC"));
+        expect(parseFailures[0]!.path).toBe(path.join(v.path, "1-Projects", "Sample Project"));
       } finally {
         v.cleanup();
       }
