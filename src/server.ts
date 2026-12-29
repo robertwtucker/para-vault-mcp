@@ -78,7 +78,7 @@ export function buildServer(
       };
     } = {
       description: tool.description,
-      inputSchema: z.object(tool.inputSchema),
+      inputSchema: z.strictObject(tool.inputSchema),
     };
     const extras = tool as {
       outputSchema?: z.ZodType;
