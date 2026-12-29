@@ -101,8 +101,8 @@ const REASONS: {
   edit_section: ReasonsOf<typeof editSectionTool>;
   patch_note: ReasonsOf<typeof patchNoteTool>;
 } = {
-  capture: { too_large: true, write_failed: true },
-  log_work: { too_large: true, write_failed: true },
+  capture: { too_large: true, invalid_encoding: true, write_failed: true },
+  log_work: { too_large: true, invalid_encoding: true, write_failed: true },
   read_note: { invalid_path: true, not_found: true, unreadable: true },
   update_frontmatter: {
     invalid_input: true,

@@ -75,7 +75,7 @@
     },
     {
       "name": "capture",
-      "description": "Capture an idea, URL, or quick note into today's daily-note Captures section for later processing. Refusals set isError. Refusal reasons: too_large, write_failed. Treat an unknown reason as a general refusal.",
+      "description": "Capture an idea, URL, or quick note into today's daily-note Captures section for later processing. Refusals set isError. Refusal reasons: too_large, invalid_encoding, write_failed. Treat an unknown reason as a general refusal.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -180,7 +180,7 @@
     },
     {
       "name": "log_work",
-      "description": "Log a work-log entry (something done or worked on) to today's daily-note Work Log section. Refusals set isError. Refusal reasons: too_large, write_failed. Treat an unknown reason as a general refusal.",
+      "description": "Log a work-log entry (something done or worked on) to today's daily-note Work Log section. Refusals set isError. Refusal reasons: too_large, invalid_encoding, write_failed. Treat an unknown reason as a general refusal.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",

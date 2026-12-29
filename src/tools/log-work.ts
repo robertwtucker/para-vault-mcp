@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import {
+  InvalidEncodingError,
   appendToSection,
   dailyNotePath,
   toVaultRelative,
@@ -36,7 +37,7 @@ export const logWorkTool = {
   name: "log_work" as const,
   description:
     "Log a work-log entry (something done or worked on) to today's daily-note Work Log section. " +
-    refusalNote(["too_large", "write_failed"]),
+    refusalNote(["too_large", "invalid_encoding", "write_failed"]),
   inputSchema: logWorkInputSchema,
   outputSchema: WRITE_TOOL_OUTPUT_SCHEMA,
   async handler(args: z.infer<typeof inputObjectSchema>, vaultPath: string, config: VaultConfig) {
@@ -55,6 +56,14 @@ export const logWorkTool = {
     try {
       written = await appendToSection(vaultPath, date, config.workLogSection, line, config);
     } catch (e) {
+      if (e instanceof InvalidEncodingError) {
+        return refusalResult({
+          ok: false as const,
+          reason: "invalid_encoding" as const,
+          message: e.message,
+          path: notePath,
+        });
+      }
       return refusalResult({
         ok: false as const,
         reason: "write_failed" as const,

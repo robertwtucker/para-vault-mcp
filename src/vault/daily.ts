@@ -12,7 +12,7 @@ import {
   DEFAULT_PLACEHOLDER_TIME_FORMAT,
 } from "./daily-settings.js";
 import { translateMomentFormat } from "./moment-format.js";
-import { atomicWrite, errorMessage, withFileLock } from "./note-io.js";
+import { atomicWrite, encodingProblem, errorMessage, withFileLock } from "./note-io.js";
 
 export const BODY_MAX_BYTES = 128 * 1024;
 
@@ -239,6 +239,16 @@ async function renderTemplate(vaultPath: string, date: Date, config: VaultConfig
   return expandTemplatePlaceholders(template, date, title);
 }
 
+/** The note is not valid UTF-8, so an edit would change bytes it never named. */
+export class InvalidEncodingError extends Error {}
+
+async function readForEdit(vaultPath: string, file: string): Promise<string> {
+  const bytes = await readFile(file);
+  const problem = encodingProblem(bytes, toVaultRelative(vaultPath, file));
+  if (problem !== undefined) throw new InvalidEncodingError(problem);
+  return bytes.toString("utf8");
+}
+
 export async function appendToSection(
   vaultPath: string,
   date: Date,
@@ -249,7 +259,7 @@ export async function appendToSection(
   const file = dailyNotePath(vaultPath, date, config);
   return withFileLock(file, async () => {
     const ensured = await ensureDailyNote(vaultPath, date, config);
-    const content = await readFile(file, "utf8");
+    const content = await readForEdit(vaultPath, file);
     const updated = upsertSectionAppend(content, section, line);
     await atomicWrite(file, updated);
     return { path: file, createdDailyNote: ensured.created };
@@ -284,7 +294,7 @@ export async function prependToSectionList(
   const file = dailyNotePath(vaultPath, date, config);
   return withFileLock(file, async () => {
     const ensured = await ensureDailyNote(vaultPath, date, config);
-    const content = await readFile(file, "utf8");
+    const content = await readForEdit(vaultPath, file);
     const updated = upsertSectionListPrepend(content, section, line);
     await atomicWrite(file, updated);
     return { path: file, createdDailyNote: ensured.created };
