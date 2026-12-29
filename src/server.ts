@@ -9,6 +9,7 @@ import { nextActionTool } from "./tools/next-action.js";
 import { captureTool } from "./tools/capture.js";
 import { logWorkTool } from "./tools/log-work.js";
 import { dailyReviewStatusTool } from "./tools/daily-review-status.js";
+import { readNoteTool } from "./tools/read-note.js";
 import { z } from "zod";
 import type { VaultConfig } from "./vault/config.js";
 
@@ -44,7 +45,14 @@ export function buildServer(
     { instructions: SERVER_INSTRUCTIONS, extensions: options?.skills ? [options.skills] : [] },
   );
 
-  const tools = [findProjectTool, nextActionTool, captureTool, logWorkTool, dailyReviewStatusTool];
+  const tools = [
+    findProjectTool,
+    nextActionTool,
+    captureTool,
+    logWorkTool,
+    dailyReviewStatusTool,
+    readNoteTool,
+  ];
   const handlerMap = new Map<string, ToolHandler>();
 
   for (const tool of tools) {

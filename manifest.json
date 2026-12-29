@@ -49,6 +49,10 @@
     {
       "name": "daily_review_status",
       "description": "Report today's daily-review state: the daily note, inbox items, the previous note and end-of-day checks."
+    },
+    {
+      "name": "read_note",
+      "description": "Read a vault Markdown note's body, frontmatter, and content version hash."
     }
   ],
   "compatibility": {

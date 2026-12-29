@@ -35,6 +35,14 @@ export const writeReceiptSuccessSchema = receiptSuccessBaseSchema.extend({
   bytes: z.number().int().nonnegative(),
 });
 
+export const readNoteSuccessSchema = receiptSuccessBaseSchema.extend({
+  frontmatter: z.record(z.string(), z.unknown()),
+  rawFrontmatter: z.string(),
+  body: z.string(),
+  version: z.string(),
+  frontmatterError: z.string().optional(),
+});
+
 const refusalFields = {
   ok: z.literal(false as const),
   message: z.string(),
@@ -60,9 +68,18 @@ export const WRITE_TOOL_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
   writeToolRefusalSchema,
 ]);
 
+export const readNoteRefusalSchema = refusalSchemaFor(["invalid_path", "not_found", "unreadable"]);
+
+export const READ_NOTE_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
+  readNoteSuccessSchema,
+  readNoteRefusalSchema,
+]);
+
 export type WriteReceiptSuccess = z.infer<typeof writeReceiptSuccessSchema>;
 export type WriteToolRefusal = z.infer<typeof writeToolRefusalSchema>;
 export type WriteToolOutput = z.infer<typeof WRITE_TOOL_OUTPUT_SCHEMA>;
+export type ReadNoteSuccess = z.infer<typeof readNoteSuccessSchema>;
+export type ReadNoteOutput = z.infer<typeof READ_NOTE_OUTPUT_SCHEMA>;
 
 export interface ToolReceiptResult<T extends object> {
   content: { type: "text"; text: string }[];

@@ -17,6 +17,7 @@ describe("buildServer", () => {
       "find_project",
       "log_work",
       "next_action",
+      "read_note",
     ]);
   });
 

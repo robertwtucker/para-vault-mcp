@@ -31,6 +31,12 @@ describe("parseFrontmatter", () => {
     expect(result.error).toMatch(/./);
   });
 
+  it("keeps the raw YAML block when parsing fails", () => {
+    const input = `---\n[unclosed\n---\n\nbody`;
+    const result = parseFrontmatter(input);
+    expect(result.rawFrontmatter).toBe("[unclosed");
+  });
+
   it("exposes the raw YAML block between delimiters as rawFrontmatter", () => {
     const input = `---\ntype: project\nupdated: 2026-05-01T16:00:00-08:00\n---\n\nBody`;
     const result = parseFrontmatter(input);
