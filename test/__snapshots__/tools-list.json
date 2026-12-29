@@ -73,7 +73,7 @@
     },
     {
       "name": "capture",
-      "description": "Capture an idea, URL, or quick note into today's daily-note Captures section for later processing.",
+      "description": "Capture an idea, URL, or quick note into today's daily-note Captures section for later processing. Refusals set isError. Refusal reasons: too_large, write_failed. Treat an unknown reason as a general refusal.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -177,7 +177,7 @@
     },
     {
       "name": "log_work",
-      "description": "Log a work-log entry (something done or worked on) to today's daily-note Work Log section.",
+      "description": "Log a work-log entry (something done or worked on) to today's daily-note Work Log section. Refusals set isError. Refusal reasons: too_large, write_failed. Treat an unknown reason as a general refusal.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -303,7 +303,7 @@
     },
     {
       "name": "read_note",
-      "description": "Read a vault Markdown note: parsed frontmatter, the raw frontmatter block, the body, and a sha256 version hash of the file's raw bytes for expected_version on later writes.",
+      "description": "Read a vault Markdown note: parsed frontmatter, the raw frontmatter block, the body, and a sha256 version hash of the file's raw bytes for expected_version on later writes. Refusals set isError. Refusal reasons: invalid_path, not_found, unreadable. Treat an unknown reason as a general refusal.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -407,7 +407,7 @@
     },
     {
       "name": "update_frontmatter",
-      "description": "Set or delete YAML frontmatter keys on an existing vault note. Untouched keys, comments, and the body stay byte-identical. Returns the keys that changed and the new sha256 version.",
+      "description": "Set or delete YAML frontmatter keys on an existing vault note. Untouched keys, comments, and the body stay byte-identical. Returns the keys that changed and the new sha256 version. Refusals set isError. Refusal reasons: invalid_input, invalid_path, not_found, unreadable, write_failed, version_conflict, invalid_frontmatter. Treat an unknown reason as a general refusal.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -556,7 +556,7 @@
     },
     {
       "name": "edit_section",
-      "description": "Append, prepend, or replace Markdown under a heading in an existing vault note. Returns the heading, mode, and the new sha256 version. Does not create notes.",
+      "description": "Append, prepend, or replace Markdown under a heading in an existing vault note. Returns the heading, mode, and the new sha256 version. Does not create notes. Refusals set isError. Refusal reasons: invalid_input, invalid_path, not_found, unreadable, write_failed, version_conflict, heading_not_found, duplicate_heading. Treat an unknown reason as a general refusal.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -689,7 +689,7 @@
     },
     {
       "name": "patch_note",
-      "description": "Replace one exact piece of text in the body of an existing vault note. Refuses text that matches zero times or more than once. Everything outside the match stays byte-identical. Use update_frontmatter for frontmatter. Returns the new sha256 version. Does not create notes.",
+      "description": "Replace one exact piece of text in the body of an existing vault note. Refuses text that matches zero times or more than once. Everything outside the match stays byte-identical. Use update_frontmatter for frontmatter. Returns the new sha256 version. Does not create notes. Refusals set isError. Refusal reasons: invalid_input, invalid_path, not_found, unreadable, write_failed, version_conflict, match_not_found, multiple_matches, frontmatter_overlap. Treat an unknown reason as a general refusal.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",

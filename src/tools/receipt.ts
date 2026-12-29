@@ -19,6 +19,10 @@ export type RefusalReason =
   | "multiple_matches"
   | "frontmatter_overlap";
 
+export function refusalNote(reasons: readonly RefusalReason[]): string {
+  return `Refusals set isError. Refusal reasons: ${reasons.join(", ")}. Treat an unknown reason as a general refusal.`;
+}
+
 // z.object is not enough: for output schemas Zod publishes it with
 // additionalProperties: false, so clients would reject fields added later.
 export const receiptSuccessBaseSchema = z.looseObject({

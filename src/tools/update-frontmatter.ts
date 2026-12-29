@@ -12,6 +12,7 @@ import type { VaultConfig } from "../vault/config.js";
 import {
   UPDATE_FRONTMATTER_OUTPUT_SCHEMA,
   receiptResult,
+  refusalNote,
   refusalResult,
   type UpdateFrontmatterSuccess,
 } from "./receipt.js";
@@ -57,7 +58,16 @@ const inputObjectSchema = z.object(updateFrontmatterInputSchema);
 export const updateFrontmatterTool = {
   name: "update_frontmatter" as const,
   description:
-    "Set or delete YAML frontmatter keys on an existing vault note. Untouched keys, comments, and the body stay byte-identical. Returns the keys that changed and the new sha256 version.",
+    "Set or delete YAML frontmatter keys on an existing vault note. Untouched keys, comments, and the body stay byte-identical. Returns the keys that changed and the new sha256 version. " +
+    refusalNote([
+      "invalid_input",
+      "invalid_path",
+      "not_found",
+      "unreadable",
+      "write_failed",
+      "version_conflict",
+      "invalid_frontmatter",
+    ]),
   inputSchema: updateFrontmatterInputSchema,
   outputSchema: UPDATE_FRONTMATTER_OUTPUT_SCHEMA,
   annotations: { readOnlyHint: false, destructiveHint: true },
