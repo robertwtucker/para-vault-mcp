@@ -245,6 +245,10 @@ export async function writeNote(
       return refusal("write_failed", `Edit failed: ${errorMessage(e)}`, current.path);
     }
 
+    if (next === current.text) {
+      return { ok: true, path: current.path, version: current.version };
+    }
+
     try {
       await atomicWrite(resolved.absolutePath, next);
     } catch (e) {

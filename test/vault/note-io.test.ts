@@ -256,6 +256,18 @@ describe("writeNote expected_version", () => {
     expect(result).toMatchObject({ ok: false, reason: "not_found" });
     expect(existsSync(path.join(vault, "missing.md"))).toBe(false);
   });
+
+  it("does not rewrite the file when the edit returns the current bytes", async () => {
+    const file = path.join(vault, rel);
+    chmodSync(vault, 0o555);
+    try {
+      const result = await writeNote(vault, rel, undefined, (current) => current.text);
+      expect(result).toMatchObject({ ok: true, path: rel, version: sha256Version("alpha\n") });
+      expect(readFileSync(file, "utf8")).toBe("alpha\n");
+    } finally {
+      chmodSync(vault, 0o755);
+    }
+  });
 });
 
 describe("withFileLock", () => {
