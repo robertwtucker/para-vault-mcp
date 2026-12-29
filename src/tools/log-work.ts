@@ -76,9 +76,9 @@ export const logWorkTool = {
       path: notePath,
       section: config.workLogSection,
       position: "append",
-      line,
+      line: written.line,
       createdDailyNote: written.createdDailyNote,
-      bytes: Buffer.byteLength(line, "utf8"),
+      bytes: Buffer.byteLength(written.line, "utf8"),
     };
     return receiptResult(receipt);
   },

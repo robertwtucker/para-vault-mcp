@@ -128,11 +128,13 @@ describe("appendToSection", () => {
     expect(first).toEqual({
       path: dailyNotePath(vault.path, date, DEFAULT_CONFIG),
       createdDailyNote: true,
+      line: "- first",
     });
     const second = await appendToSection(vault.path, date, "Work Log", "- second", DEFAULT_CONFIG);
     expect(second).toEqual({
       path: dailyNotePath(vault.path, date, DEFAULT_CONFIG),
       createdDailyNote: false,
+      line: "- second",
     });
   });
 
@@ -460,6 +462,7 @@ describe("prependToSectionList", () => {
     expect(first).toEqual({
       path: dailyNotePath(vault.path, date, DEFAULT_CONFIG),
       createdDailyNote: true,
+      line: "- first",
     });
     const second = await prependToSectionList(vault.path, date, "Captures", "- second", DEFAULT_CONFIG);
     expect(second.createdDailyNote).toBe(false);

@@ -4,8 +4,9 @@ import { WRITE_TOOL_OUTPUT_SCHEMA } from "../../src/tools/receipt.js";
 import { DEFAULT_CONFIG } from "../../src/vault/config.js";
 import { makeTmpVault } from "../helpers/tmp-vault.js";
 import { dailyNotePath } from "../../src/vault/daily.js";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { connectClient } from "../helpers/in-memory-client.js";
 
 describe("logWorkTool", () => {
   let vault: { path: string; cleanup: () => void };
@@ -59,4 +60,67 @@ describe("logWorkTool", () => {
   it("declares snake_case name", () => {
     expect(logWorkTool.name).toBe("log_work");
   });
+});
+
+describe("log_work line endings over tools/call", () => {
+  let vault: { path: string; cleanup: () => void };
+  let client: Awaited<ReturnType<typeof connectClient>>;
+  beforeEach(async () => {
+    vault = makeTmpVault();
+    client = await connectClient(vault.path);
+  });
+  afterEach(async () => {
+    await client.close();
+    vault.cleanup();
+  });
+
+  const logTo = async (note: string, content: string) => {
+    const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, note);
+    const res = await client.request("tools/call", { name: "log_work", arguments: { content } });
+    const receipt = WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent);
+    expect(receipt.ok).toBe(true);
+    return { receipt, text: readFileSync(file, "utf8") };
+  };
+
+  it.each([
+    [
+      "a section before another one",
+      "# Day\n\n## Work Log\n- one\n\n## Notes\n- n\n",
+      "# Day\n\n## Work Log\n- one\n- two\n\n## Notes\n- n\n",
+    ],
+    ["no blank line before the next heading", "## Work Log\n- one\n## Notes\n", "## Work Log\n- one\n- two\n\n## Notes\n"],
+    ["an empty section", "## Work Log\n\n## Notes\n", "## Work Log\n- two\n\n## Notes\n"],
+    ["the last section", "## Work Log\n- one\n", "## Work Log\n- one\n- two\n\n"],
+    ["the last section, with a blank line after it", "## Work Log\n- one\n\n", "## Work Log\n- one\n- two\n\n"],
+    ["no final line break", "# Day\n## Work Log\n- one", "# Day\n## Work Log\n- one\n- two\n\n"],
+    ["no Work Log section", "# Day\n", "# Day\n\n## Work Log\n- two\n"],
+    ["no Work Log section and no final line break", "# Day\ntext", "# Day\ntext\n\n## Work Log\n- two\n"],
+  ])("uses the note's line ending: %s", async (_name, before, after) => {
+    expect((await logTo(before, "two")).text).toBe(after);
+    expect((await logTo(before.replaceAll("\n", "\r\n"), "two")).text).toBe(after.replaceAll("\n", "\r\n"));
+  });
+
+  it("keeps each existing line ending in a note that mixes them", async () => {
+    expect((await logTo("# Day\r\n## Work Log\r\n- one\n\r\n## Notes\n", "two")).text).toBe(
+      "# Day\r\n## Work Log\r\n- one\n- two\r\n\r\n## Notes\n",
+    );
+    expect((await logTo("# Day\n## Work Log\n- one\r\n\n## Notes\r\n", "two")).text).toBe(
+      "# Day\n## Work Log\n- one\r\n- two\n\n## Notes\r\n",
+    );
+    expect((await logTo("# Day\r\n## Work Log\r\n- one\r\n\n## Notes\r\n", "two")).text).toBe(
+      "# Day\r\n## Work Log\r\n- one\r\n- two\r\n\n## Notes\r\n",
+    );
+  });
+
+  it.each(["two\n  - detail", "two\r\n  - detail"])(
+    "writes %j with CRLF in a CRLF note, and returns the line it wrote",
+    async (content) => {
+      const { receipt, text } = await logTo("## Work Log\r\n- one\r\n\r\n## Notes\r\n", content);
+      expect(text).toBe("## Work Log\r\n- one\r\n- two\r\n  - detail\r\n\r\n## Notes\r\n");
+      const line = "- two\r\n  - detail";
+      expect(receipt).toMatchObject({ line, bytes: Buffer.byteLength(line) });
+    },
+  );
 });

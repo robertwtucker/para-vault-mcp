@@ -13,6 +13,7 @@ import {
 } from "./daily-settings.js";
 import { translateMomentFormat } from "./moment-format.js";
 import { atomicWrite, encodingProblem, errorMessage, withFileLock } from "./note-io.js";
+import { noteLineEnding } from "./sections.js";
 
 export const BODY_MAX_BYTES = 128 * 1024;
 
@@ -161,6 +162,8 @@ export interface EnsureDailyNoteResult {
 export interface SectionWriteResult {
   path: string;
   createdDailyNote: boolean;
+  /** The entry as written, with the note's line ending. */
+  line: string;
 }
 
 export async function ensureDailyNote(
@@ -260,28 +263,33 @@ export async function appendToSection(
   return withFileLock(file, async () => {
     const ensured = await ensureDailyNote(vaultPath, date, config);
     const content = await readForEdit(vaultPath, file);
-    const updated = upsertSectionAppend(content, section, line);
-    await atomicWrite(file, updated);
-    return { path: file, createdDailyNote: ensured.created };
+    const eol = noteLineEnding(content);
+    const entry = withLineEnding(line, eol);
+    await atomicWrite(file, upsertSectionAppend(content, section, entry, eol));
+    return { path: file, createdDailyNote: ensured.created, line: entry };
   });
 }
 
-function upsertSectionAppend(content: string, section: string, line: string): string {
+function withLineEnding(line: string, eol: string): string {
+  return eol === "\r\n" ? line.replace(/\r?\n/g, eol) : line;
+}
+
+function upsertSectionAppend(content: string, section: string, entry: string, eol: string): string {
   const heading = `## ${section}`;
   const idx = findSectionHeading(content, section);
   if (idx === -1) {
-    const sep = content.endsWith("\n") ? "" : "\n";
-    return `${content}${sep}\n${heading}\n${line}\n`;
+    const sep = content.endsWith("\n") ? "" : eol;
+    return `${content}${sep}${eol}${heading}${eol}${entry}${eol}`;
   }
-  const after = content.slice(idx + heading.length);
-  const nextHeadingMatch = after.match(/\n##\s/);
-  const insertAt =
-    nextHeadingMatch === null || nextHeadingMatch.index === undefined
-      ? content.length
-      : idx + heading.length + nextHeadingMatch.index;
-  const before = content.slice(0, insertAt).replace(/\s*$/, "");
-  const tail = content.slice(insertAt);
-  return `${before}\n${line}\n${tail.startsWith("\n") ? tail : `\n${tail}`}`;
+  const afterHeading = idx + heading.length;
+  const nextHeading = content.slice(afterHeading).search(/\n##\s/);
+  const sectionEnd = nextHeading === -1 ? content.length : afterHeading + nextHeading + 1;
+  const before = content.slice(0, sectionEnd).replace(/\s*$/, "");
+  // Reuse the note's own breaks, because one note can mix LF and CRLF.
+  const breaks = content.slice(before.length, sectionEnd).match(/\r?\n/g) ?? [];
+  const lastLineBreak = breaks[0] ?? eol;
+  const blankLine = breaks.length > 1 ? breaks[breaks.length - 1]! : eol;
+  return `${before}${lastLineBreak}${entry}${eol}${blankLine}${content.slice(sectionEnd)}`;
 }
 
 export async function prependToSectionList(
@@ -297,7 +305,7 @@ export async function prependToSectionList(
     const content = await readForEdit(vaultPath, file);
     const updated = upsertSectionListPrepend(content, section, line);
     await atomicWrite(file, updated);
-    return { path: file, createdDailyNote: ensured.created };
+    return { path: file, createdDailyNote: ensured.created, line };
   });
 }
 
