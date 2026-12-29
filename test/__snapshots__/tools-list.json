@@ -164,7 +164,8 @@
               "reason": {
                 "type": "string",
                 "enum": [
-                  "too_large"
+                  "too_large",
+                  "write_failed"
                 ]
               }
             },

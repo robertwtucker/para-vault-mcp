@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`capture` and `log_work` text is the receipt JSON.** Success and refusal each return one text block containing `JSON.stringify(structuredContent)`, replacing the previous human sentences. The refusal `message` carries the readable explanation (#83).
 
+### Fixed
+
+- **`capture` no longer shows the absolute vault path when its write fails.** The error quoted Node's filesystem message, which holds the full path. The call now returns a structured refusal with `isError: true`, `reason: "write_failed"`, the vault-relative `path` of the daily note, and the error code. `capture`'s `outputSchema` lists the new reason (#148).
+
 ## [0.8.0] - 2026-12-24
 
 v0.8 installs in one click and comes with a vault to try it on. Until now, using the server meant editing a client's config file, having Node installed, and owning a PARA vault already shaped the way the server expects. Claude Desktop now installs it as a `.mcpb` Desktop Extension that asks for the vault folder and runs on Desktop's own Node. Anyone without a vault of their own can download the Waypoint demo vault, a product team's week of projects, daily notes and templates, and ask Claude where they stand. The server is also listed on the official MCP Registry.
