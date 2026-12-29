@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`read_note`.** Read a vault-relative Markdown note and return `ok`, `path`, parsed `frontmatter`, `rawFrontmatter`, `body`, and `version` (`sha256:<hex>` of the raw bytes). Invalid YAML is a successful read with `frontmatterError`. Out-of-scope paths, missing files, and non-Markdown files are refused with `isError: true`. Shared vault helpers for path containment, version hashing, atomic writes, and `expected_version` live in `src/vault/note-io.ts` for the later write tools (#129).
 - **Structured receipts for `capture` and `log_work`.** Both tools declare an `outputSchema` and return `structuredContent` with `ok`, vault-relative `path`, `section`, `position`, the written `line`, `createdDailyNote`, and `bytes`. An oversize refusal now sets `isError: true` and returns `{ ok: false, reason: "too_large", message, limitBytes }`. Shared helpers live in `src/tools/receipt.ts` for later write tools (#83).
 
 ### Changed
