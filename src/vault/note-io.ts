@@ -4,6 +4,7 @@
  */
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
+import { realpathSync } from "node:fs";
 import {
   access,
   chmod,
@@ -199,7 +200,9 @@ export async function atomicWrite(file: string, content: string): Promise<void> 
 }
 
 export async function withFileLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
-  const key = await lockKey(file);
+  // Resolve the key synchronously so the map update cannot interleave with
+  // another caller that is still waiting on realpath.
+  const key = lockKey(file);
   const prev = fileLocks.get(key) ?? Promise.resolve();
   const next = prev.then(fn, fn);
   fileLocks.set(
@@ -307,12 +310,12 @@ async function writeTarget(file: string): Promise<string> {
   }
 }
 
-async function lockKey(file: string): Promise<string> {
+function lockKey(file: string): string {
   try {
-    return await realpath(file);
+    return realpathSync(file);
   } catch {
     try {
-      return path.join(await realpath(path.dirname(file)), path.basename(file));
+      return path.join(realpathSync(path.dirname(file)), path.basename(file));
     } catch {
       return path.resolve(file);
     }
