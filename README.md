@@ -26,6 +26,21 @@ Nine tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. S
 
 `capture` and `log_work` auto-prefix the standard markdown list bullet (`- `) and are idempotent against double-prefixing.
 
+### Receipts and refusals
+
+`capture`, `log_work`, `read_note`, `update_frontmatter`, `edit_section`, and `patch_note` return a receipt. A successful one has `ok: true`. A refusal sets `isError: true` and has `ok: false`, a `reason` to act on, and a readable `message`.
+
+| Tool                 | Refusal reasons |
+| -------------------- | --------------- |
+| `capture`            | `too_large`, `write_failed` |
+| `log_work`           | `too_large`, `write_failed` |
+| `read_note`          | `invalid_path`, `not_found`, `unreadable` |
+| `update_frontmatter` | `invalid_input`, `invalid_path`, `not_found`, `unreadable`, `write_failed`, `version_conflict`, `invalid_frontmatter` |
+| `edit_section`       | `invalid_input`, `invalid_path`, `not_found`, `unreadable`, `write_failed`, `version_conflict`, `heading_not_found`, `duplicate_heading` |
+| `patch_note`         | `invalid_input`, `invalid_path`, `not_found`, `unreadable`, `write_failed`, `version_conflict`, `match_not_found`, `multiple_matches`, `frontmatter_overlap` |
+
+**Receipts may gain fields and reasons in later releases.** The published output schemas allow both: they accept extra fields, and `reason` is a plain string. Ignore fields you don't know, and treat an unknown `reason` as a general refusal: the call did not do what you asked, and `message` says why.
+
 ## Install
 
 On Claude Desktop, install the one-click extension (below). Elsewhere, the recommended install is via `npx` — no clone, no build. The `npx` snippets below pin `@latest` so the MCP client picks up new releases on the next restart; without the tag, npx caches the first-resolved version and won't auto-update.

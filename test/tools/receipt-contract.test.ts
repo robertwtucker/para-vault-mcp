@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { readFileSync } from "node:fs";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { JSONRPCMessage } from "@modelcontextprotocol/server";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/server/validators/ajv";
@@ -238,5 +239,13 @@ describe("receipt contract published by tools/list", () => {
       }
     }
     expect(accepts({ ...refusal, limitBytes: "8192" })).toBe(false);
+  });
+
+  it.each(TOOL_NAMES)("%s lists its reasons in the README", (name) => {
+    const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+    const section = readme.split("### Receipts and refusals")[1]?.split("\n## ")[0] ?? "";
+    const row = section.split("\n").find((line) => line.startsWith(`| \`${name}\``));
+    const listed = [...(row?.split("|")[2] ?? "").matchAll(/`([a-z_]+)`/g)].map((m) => m[1]);
+    expect(listed.sort()).toEqual(Object.keys(REASONS[name]).sort());
   });
 });
