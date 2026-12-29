@@ -133,7 +133,7 @@
               "createdDailyNote",
               "bytes"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           },
           {
             "type": "object",
@@ -174,7 +174,7 @@
               "message",
               "reason"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           }
         ]
       }
@@ -241,7 +241,7 @@
               "createdDailyNote",
               "bytes"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           },
           {
             "type": "object",
@@ -282,7 +282,7 @@
               "message",
               "reason"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           }
         ]
       }
@@ -371,7 +371,7 @@
               "body",
               "version"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           },
           {
             "type": "object",
@@ -413,7 +413,7 @@
               "message",
               "reason"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           }
         ]
       }
@@ -525,7 +525,7 @@
               "changedKeys",
               "version"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           },
           {
             "type": "object",
@@ -571,7 +571,7 @@
               "message",
               "reason"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           }
         ]
       }
@@ -667,7 +667,7 @@
               "mode",
               "version"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           },
           {
             "type": "object",
@@ -714,7 +714,7 @@
               "message",
               "reason"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           }
         ]
       }
@@ -777,7 +777,7 @@
               "path",
               "version"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           },
           {
             "type": "object",
@@ -825,7 +825,7 @@
               "message",
               "reason"
             ],
-            "additionalProperties": false
+            "additionalProperties": {}
           }
         ]
       }
