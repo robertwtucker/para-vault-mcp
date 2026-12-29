@@ -217,7 +217,7 @@ tags: [...]
 
 ### Customizing conventions
 
-By default, `para-vault-mcp` assumes Robert's PARA folder layout (`0-Inbox/`, `0-Inbox/Daily/`, `1-Projects/`) and daily-note section names (`## Captures`, `## Work Log`, `## End-of-Day Check`). If your vault uses different names, create `_system/PARA-conventions.md` with frontmatter:
+By default, `para-vault-mcp` assumes this PARA folder layout (`0-Inbox/`, `0-Inbox/Daily/`, `1-Projects/`) and daily-note section names (`## Captures`, `## Work Log`, `## End-of-Day Check`). If your vault uses different names, create `_system/PARA-conventions.md` with frontmatter:
 
 ```yaml
 ---

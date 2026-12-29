@@ -13,17 +13,17 @@ pnpm add -D @modelcontextprotocol/codemod
 pnpm exec mcp-codemod v1-to-v2 src/
 ```
 
-Output (verbatim, `/tmp/codemod-output.txt`):
+Output (verbatim apart from the home directory, `/tmp/codemod-output.txt`):
 
 ```
 @modelcontextprotocol/codemod — v1-to-v2
 
-Scanning /Users/robert/projects/para-vault-mcp/src...
+Scanning /Users/you/projects/para-vault-mcp/src...
 
 Changes: 2 across 2 file(s)
 
 Warnings (1):
-  /Users/robert/projects/para-vault-mcp/src/server.ts:30 - [WARNING] Could not automatically migrate .tool() call. Manual migration required.
+  /Users/you/projects/para-vault-mcp/src/server.ts:30 - [WARNING] Could not automatically migrate .tool() call. Manual migration required.
 
 package.json updated:
   package.json
@@ -31,7 +31,7 @@ package.json updated:
     Added:   @modelcontextprotocol/server
 
 1 location(s) marked with @mcp-codemod-error comments — search your code to find them:
-  grep -r '@mcp-codemod-error' "/Users/robert/projects/para-vault-mcp/src"
+  grep -r '@mcp-codemod-error' "/Users/you/projects/para-vault-mcp/src"
 
 This codemod doesn't reformat its output. Run your formatter on the changed file(s):
   e.g. prettier --write src/index.ts src/server.ts
