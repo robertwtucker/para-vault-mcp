@@ -79,7 +79,7 @@ const RICH = [
   "notes: |",
   "  line one",
   "  line two",
-  'area: "[[Family & Homestead]]"',
+  'area: "[[Health & Fitness]]"',
   "next-action: Write the failing test",
   "---",
   "",
