@@ -304,6 +304,21 @@ describe("notes that are not valid UTF-8 over tools/call", () => {
     expect(result?.structuredContent?.ok).toBe(true);
     expect(readFileSync(file, "utf8")).toBe(`\uFEFF${DAILY_EDITED[name]}`);
   });
+
+  it.each([...Object.keys(EDITS), ...Object.keys(DAILY_EDITED)])(
+    "%s still edits a UTF-8 note that already holds a replacement character",
+    async (name) => {
+      const withReplacement = (text: string) => text.replace("Caf\u00e9", "Caf\uFFFD");
+      const daily = name in DAILY_EDITED;
+      const file = saveNote(daily ? dailyPath() : NOTE, Buffer.from(withReplacement(daily ? DAILY_TEXT : TEXT), "utf8"));
+      const { result } = await client.request("tools/call", {
+        name,
+        arguments: EDITS[name] ?? { content: "two" },
+      });
+      expect(result?.structuredContent?.ok).toBe(true);
+      expect(readFileSync(file, "utf8")).toBe(withReplacement((daily ? DAILY_EDITED : EDITED)[name]!));
+    },
+  );
 });
 
 describe("capture and log_work receipts over tools/call", () => {
