@@ -1,11 +1,14 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { JSONRPCMessage } from "@modelcontextprotocol/server";
 import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { buildServer } from "../src/server.js";
 import { loadBundledSkills } from "../src/skills.js";
 import { DEFAULT_CONFIG } from "../src/vault/config.js";
-import { readFileSync } from "node:fs";
+import { WRITE_TOOL_OUTPUT_SCHEMA } from "../src/tools/receipt.js";
+import { dailyNotePath } from "../src/vault/daily.js";
+import { makeTmpVault } from "./helpers/tmp-vault.js";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -27,8 +30,8 @@ interface JsonRpcResult {
  * test/server.test.ts exercises buildServer's own handler map, which cannot
  * catch drift between our registration call and what a real client invokes.
  */
-async function connectClient(options?: { skills?: SkillCatalog }) {
-  const { mcp } = buildServer(FIXTURE, DEFAULT_CONFIG, options);
+async function connectClient(options?: { skills?: SkillCatalog; vaultPath?: string }) {
+  const { mcp } = buildServer(options?.vaultPath ?? FIXTURE, DEFAULT_CONFIG, options);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
 
   const pending = new Map<number, (m: JsonRpcResult) => void>();
@@ -139,6 +142,104 @@ describe("MCP server over the real wire protocol", () => {
     expect(payload.projects.length).toBeGreaterThan(0);
     expect(payload.projects.every((p: { name: string }) => p.name.includes("Sample"))).toBe(true);
     expect(payload.parseFailures).toEqual([]);
+    await close();
+  });
+});
+
+describe("capture and log_work receipts over tools/call", () => {
+  let vault: { path: string; cleanup: () => void } | undefined;
+  afterEach(() => vault?.cleanup());
+
+  function relativeDailyPath(vaultPath: string): string {
+    return path
+      .relative(vaultPath, dailyNotePath(vaultPath, new Date(), DEFAULT_CONFIG))
+      .split(path.sep)
+      .join("/");
+  }
+
+  it("returns a structured capture receipt and matching JSON text", async () => {
+    vault = makeTmpVault();
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    const res = await request("tools/call", {
+      name: "capture",
+      arguments: { content: "wire capture" },
+    });
+    expect(res.result?.isError).toBeFalsy();
+    const receipt = res.result?.structuredContent;
+    expect(receipt).toEqual(JSON.parse(res.result?.content[0].text));
+    expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(receipt)).toMatchObject({
+      ok: true,
+      path: relativeDailyPath(vault.path),
+      section: "Captures",
+      position: "prepend",
+      line: "- wire capture",
+      createdDailyNote: true,
+    });
+    expect(receipt).not.toHaveProperty("result");
+    expect(readFileSync(dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG), "utf8")).toContain(
+      "- wire capture",
+    );
+    await close();
+  });
+
+  it("reports createdDailyNote false on a second capture", async () => {
+    vault = makeTmpVault();
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    await request("tools/call", { name: "capture", arguments: { content: "first" } });
+    const res = await request("tools/call", { name: "capture", arguments: { content: "second" } });
+    expect(res.result?.structuredContent?.createdDailyNote).toBe(false);
+    await close();
+  });
+
+  it("returns a structured log_work receipt", async () => {
+    vault = makeTmpVault();
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    const res = await request("tools/call", {
+      name: "log_work",
+      arguments: { content: "wire log" },
+    });
+    expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent)).toMatchObject({
+      ok: true,
+      section: "Work Log",
+      position: "append",
+      line: "- wire log",
+      createdDailyNote: true,
+    });
+    expect(JSON.parse(res.result?.content[0].text)).toEqual(res.result?.structuredContent);
+    await close();
+  });
+
+  it("returns isError and a structured too_large refusal without writing", async () => {
+    vault = makeTmpVault();
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    const res = await request("tools/call", {
+      name: "capture",
+      arguments: { content: "x".repeat(9000) },
+    });
+    expect(res.result?.isError).toBe(true);
+    const refusal = res.result?.structuredContent;
+    expect(refusal).toEqual(JSON.parse(res.result?.content[0].text));
+    expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(refusal)).toMatchObject({
+      ok: false,
+      reason: "too_large",
+      limitBytes: 8192,
+    });
+    expect(existsSync(dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG))).toBe(false);
+    await close();
+  });
+
+  it("advertises outputSchema only on capture and log_work", async () => {
+    const { request, close } = await connectClient();
+    const res = await request("tools/list", {});
+    const tools = res.result?.tools ?? [];
+    for (const tool of tools) {
+      if (tool.name === "capture" || tool.name === "log_work") {
+        expect(tool.outputSchema).toBeDefined();
+        expect(tool.annotations).toBeUndefined();
+      } else {
+        expect(tool.outputSchema).toBeUndefined();
+      }
+    }
     await close();
   });
 });
