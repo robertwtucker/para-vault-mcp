@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { JSONRPCMessage } from "@modelcontextprotocol/server";
 import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
@@ -147,6 +147,80 @@ describe("MCP server over the real wire protocol", () => {
     expect(payload.projects.every((p: { name: string }) => p.name.includes("Sample"))).toBe(true);
     expect(payload.parseFailures).toEqual([]);
     await close();
+  });
+});
+
+describe("unknown parameters over tools/call", () => {
+  const NOTE = "1-Projects/Sample Active/_project.md";
+  const STALE = `sha256:${"0".repeat(64)}`;
+  const VALID_CALLS: Record<string, Record<string, unknown>> = {
+    find_project: { query: "Sample" },
+    next_action: { project: "Sample Active" },
+    capture: { content: "an idea" },
+    log_work: { content: "some work" },
+    daily_review_status: { include_body: true },
+    read_note: { path: NOTE },
+    update_frontmatter: { path: NOTE, set: { status: "waiting" } },
+    edit_section: { path: NOTE, heading: "Tasks", mode: "append", content: "- [ ] Next" },
+    patch_note: { path: NOTE, find: "Implement the thing", replace: "Ship the thing" },
+  };
+
+  let vault: { path: string; cleanup: () => void };
+  let client: Awaited<ReturnType<typeof connectClient>>;
+  beforeEach(async () => {
+    vault = makeTmpVault();
+    client = await connectClient({ vaultPath: vault.path });
+  });
+  afterEach(async () => {
+    await client.close();
+    vault.cleanup();
+  });
+
+  const call = async (name: string, args: Record<string, unknown>) =>
+    (await client.request("tools/call", { name, arguments: args })).result;
+
+  const vaultFiles = () =>
+    Object.fromEntries(
+      readdirSync(vault.path, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.join(entry.parentPath, entry.name))
+        .map((file) => [path.relative(vault.path, file), readFileSync(file, "utf8")]),
+    );
+
+  async function expectRefused(name: string, args: Record<string, unknown>, parameter: string) {
+    const before = vaultFiles();
+    const result = await call(name, args);
+    expect(result?.isError).toBe(true);
+    expect(result?.content[0].text).toContain(`Unrecognized key: "${parameter}"`);
+    expect(vaultFiles()).toEqual(before);
+  }
+
+  it("covers every tool and publishes each input schema as closed", async () => {
+    const tools: { name: string; inputSchema: { additionalProperties?: unknown } }[] =
+      (await client.request("tools/list", {})).result?.tools;
+    expect(tools.map((tool) => tool.name).sort()).toEqual(Object.keys(VALID_CALLS).sort());
+    for (const tool of tools) {
+      expect(tool.inputSchema.additionalProperties, tool.name).toBe(false);
+    }
+  });
+
+  it.each(Object.keys(VALID_CALLS))("%s refuses an unknown parameter and names it", async (name) => {
+    await expectRefused(name, { ...VALID_CALLS[name], notAParameter: "x" }, "notAParameter");
+  });
+
+  it.each(Object.keys(VALID_CALLS))("%s accepts the same call without it", async (name) => {
+    expect((await call(name, VALID_CALLS[name]!))?.isError).toBeFalsy();
+  });
+
+  it.each(["update_frontmatter", "edit_section", "patch_note"])(
+    "%s refuses expectedVersion and leaves the note unchanged",
+    async (name) => {
+      await expectRefused(name, { ...VALID_CALLS[name], expectedVersion: STALE }, "expectedVersion");
+    },
+  );
+
+  it("update_frontmatter refuses remove in place of delete", async () => {
+    await expectRefused("update_frontmatter", { path: NOTE, remove: ["status"] }, "remove");
   });
 });
 

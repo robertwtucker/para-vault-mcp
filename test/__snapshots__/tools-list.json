@@ -54,7 +54,8 @@
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -68,7 +69,8 @@
             "description": "Optional project name (case-insensitive substring). If omitted, returns next actions for every project.",
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -86,7 +88,8 @@
         },
         "required": [
           "content"
-        ]
+        ],
+        "additionalProperties": false
       },
       "outputSchema": {
         "type": "object",
@@ -190,7 +193,8 @@
         },
         "required": [
           "content"
-        ]
+        ],
+        "additionalProperties": false
       },
       "outputSchema": {
         "type": "object",
@@ -298,7 +302,8 @@
             "description": "When true, include the body (frontmatter stripped) of `_system/PARA-conventions.md` under `conventionsBody` in the same envelope shape as `dailyNoteBody`. Read at call time — no caching. Omitted when the file is absent. This is where vault owners write their own review steps. Defaults to false.",
             "type": "boolean"
           }
-        }
+        },
+        "additionalProperties": false
       }
     },
     {
@@ -316,7 +321,8 @@
         },
         "required": [
           "path"
-        ]
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": true
@@ -444,6 +450,7 @@
         "required": [
           "path"
         ],
+        "additionalProperties": false,
         "$defs": {
           "__schema0": {
             "anyOf": [
@@ -603,7 +610,8 @@
           "heading",
           "mode",
           "content"
-        ]
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": false,
@@ -716,7 +724,8 @@
           "path",
           "find",
           "replace"
-        ]
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": false,
