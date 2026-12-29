@@ -18,12 +18,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Every tool refuses a parameter it does not know.** `find_project`, `next_action`, `capture`, `log_work`, and `daily_review_status` ignored unknown parameters until now, so a misspelled name was dropped and the call could report success without it. All nine tools now return `isError: true` with a plain-text message that names the parameter, such as `Unrecognized key: "expectedVersion"`, and do nothing else. In `tools/list`, each `inputSchema` has `additionalProperties: false`. Calls with only documented parameters behave as before (#157).
+- **`find_project` returns vault-relative paths.** `path` in `projects` and `parseFailures` was the absolute project folder, which the note tools refuse. It is now the vault-relative folder with `/` separators, such as `1-Projects/Example Project`, and `read_note` accepts `<path>/_project.md`. A client that used `path` to open files itself must now join it to the vault path (#158).
 - **`capture` and `log_work` text is the receipt JSON.** Success and refusal each return one text block containing `JSON.stringify(structuredContent)`, replacing the previous human sentences. The refusal `message` carries the readable explanation (#83).
 
 ### Fixed
 
 - **`capture` and `log_work` no longer show the absolute vault path when a write fails.** The error quoted Node's filesystem message, which holds the full path. The call now returns a structured refusal with `isError: true`, `reason: "write_failed"`, the vault-relative `path` of the daily note, and the error code. Both tools' descriptions list the new reason (#148).
 - **`daily_review_status` no longer shows the absolute vault path when a note cannot be read.** `dailyNoteError` and `dailyNoteBody.error` quoted Node's filesystem message, which holds the full path. They now give the vault-relative path and the error code, such as `Note is unreadable: 0-Inbox/Daily/2026-05-10.md (EACCES)`. `previousDailyNoteBody.error` and `conventionsBody.error` had the same problem and now give the error code (#152).
+- **`find_project` and `next_action` no longer show the absolute vault path when a project or the projects folder cannot be read.** `readError`, and `error` in `parseFailures`, quoted Node's filesystem message, which holds the full path. They now give the error code, such as `EACCES`. When the projects folder itself cannot be read, both tools still fail with `isError: true`, and the message gives the vault-relative folder and the error code, such as `Projects folder is unreadable: 1-Projects (EACCES)` (#158).
 
 ## [0.8.0] - 2026-12-24
 
