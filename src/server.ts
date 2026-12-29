@@ -12,6 +12,7 @@ import { dailyReviewStatusTool } from "./tools/daily-review-status.js";
 import { readNoteTool } from "./tools/read-note.js";
 import { updateFrontmatterTool } from "./tools/update-frontmatter.js";
 import { editSectionTool } from "./tools/edit-section.js";
+import { patchNoteTool } from "./tools/patch-note.js";
 import { z } from "zod";
 import type { VaultConfig } from "./vault/config.js";
 
@@ -56,6 +57,7 @@ export function buildServer(
     readNoteTool,
     updateFrontmatterTool,
     editSectionTool,
+    patchNoteTool,
   ];
   const handlerMap = new Map<string, ToolHandler>();
 

@@ -121,6 +121,7 @@ describe.skipIf(!process.env.MCPB_BUNDLE_TEST)("staged .mcpb bundle", () => {
       "find_project",
       "log_work",
       "next_action",
+      "patch_note",
       "read_note",
       "update_frontmatter",
     ]);

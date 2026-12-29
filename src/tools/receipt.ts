@@ -54,6 +54,10 @@ export const editSectionSuccessSchema = receiptSuccessBaseSchema.extend({
   version: z.string(),
 });
 
+export const patchNoteSuccessSchema = receiptSuccessBaseSchema.extend({
+  version: z.string(),
+});
+
 const refusalFields = {
   ok: z.literal(false as const),
   message: z.string(),
@@ -117,6 +121,23 @@ export const EDIT_SECTION_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
   editSectionRefusalSchema,
 ]);
 
+export const patchNoteRefusalSchema = refusalSchemaFor([
+  "invalid_input",
+  "invalid_path",
+  "not_found",
+  "unreadable",
+  "write_failed",
+  "version_conflict",
+  "match_not_found",
+  "multiple_matches",
+  "frontmatter_overlap",
+]);
+
+export const PATCH_NOTE_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
+  patchNoteSuccessSchema,
+  patchNoteRefusalSchema,
+]);
+
 export type WriteReceiptSuccess = z.infer<typeof writeReceiptSuccessSchema>;
 export type WriteToolRefusal = z.infer<typeof writeToolRefusalSchema>;
 export type WriteToolOutput = z.infer<typeof WRITE_TOOL_OUTPUT_SCHEMA>;
@@ -126,6 +147,8 @@ export type UpdateFrontmatterSuccess = z.infer<typeof updateFrontmatterSuccessSc
 export type UpdateFrontmatterOutput = z.infer<typeof UPDATE_FRONTMATTER_OUTPUT_SCHEMA>;
 export type EditSectionSuccess = z.infer<typeof editSectionSuccessSchema>;
 export type EditSectionOutput = z.infer<typeof EDIT_SECTION_OUTPUT_SCHEMA>;
+export type PatchNoteSuccess = z.infer<typeof patchNoteSuccessSchema>;
+export type PatchNoteOutput = z.infer<typeof PATCH_NOTE_OUTPUT_SCHEMA>;
 
 export interface ToolReceiptResult<T extends object> {
   content: { type: "text"; text: string }[];
