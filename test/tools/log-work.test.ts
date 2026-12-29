@@ -91,13 +91,36 @@ describe("log_work line endings over tools/call", () => {
       "# Day\n\n## Work Log\n- one\n- two\n\n## Notes\n- n\n",
     ],
     ["no blank line before the next heading", "## Work Log\n- one\n## Notes\n", "## Work Log\n- one\n- two\n\n## Notes\n"],
+    [
+      "several blank lines before the next heading",
+      "## Work Log\n- one\n\n\n\n## Notes\n",
+      "## Work Log\n- one\n- two\n\n\n\n## Notes\n",
+    ],
+    [
+      "blank lines that hold spaces or tabs",
+      "## Work Log\n- one\n  \n\t\n## Notes\n",
+      "## Work Log\n- one\n- two\n  \n\t\n## Notes\n",
+    ],
+    [
+      "trailing spaces before several blank lines",
+      "## Work Log\n- one  \n\n\n## Notes\n",
+      "## Work Log\n- one\n- two\n\n\n## Notes\n",
+    ],
+    [
+      "a line separator before several blank lines",
+      "## Work Log\n- one\u2028\n\n\n## Notes\n",
+      "## Work Log\n- one\n- two\n\n\n## Notes\n",
+    ],
+    ["an empty section with several blank lines", "## Work Log\n\n\n## Notes\n", "## Work Log\n- two\n\n\n## Notes\n"],
+    ["several blank lines at the end of the note", "## Work Log\n- one\n\n\n", "## Work Log\n- one\n- two\n\n\n"],
     ["an empty section", "## Work Log\n\n## Notes\n", "## Work Log\n- two\n\n## Notes\n"],
     ["the last section", "## Work Log\n- one\n", "## Work Log\n- one\n- two\n\n"],
     ["the last section, with a blank line after it", "## Work Log\n- one\n\n", "## Work Log\n- one\n- two\n\n"],
     ["no final line break", "# Day\n## Work Log\n- one", "# Day\n## Work Log\n- one\n- two\n\n"],
+    ["trailing spaces and no final line break", "# Day\n## Work Log\n- one  ", "# Day\n## Work Log\n- one\n- two\n\n"],
     ["no Work Log section", "# Day\n", "# Day\n\n## Work Log\n- two\n"],
     ["no Work Log section and no final line break", "# Day\ntext", "# Day\ntext\n\n## Work Log\n- two\n"],
-  ])("uses the note's line ending: %s", async (_name, before, after) => {
+  ])("keeps blank lines and the note's line ending: %s", async (_name, before, after) => {
     expect((await logTo(before, "two")).text).toBe(after);
     expect((await logTo(before.replaceAll("\n", "\r\n"), "two")).text).toBe(after.replaceAll("\n", "\r\n"));
   });
@@ -111,6 +134,9 @@ describe("log_work line endings over tools/call", () => {
     );
     expect((await logTo("# Day\r\n## Work Log\r\n- one\r\n\n## Notes\r\n", "two")).text).toBe(
       "# Day\r\n## Work Log\r\n- one\r\n- two\r\n\n## Notes\r\n",
+    );
+    expect((await logTo("# Day\r\n## Work Log\r\n- one\r\n\n\r\n\n## Notes\r\n", "two")).text).toBe(
+      "# Day\r\n## Work Log\r\n- one\r\n- two\r\n\n\r\n\n## Notes\r\n",
     );
   });
 
