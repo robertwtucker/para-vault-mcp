@@ -41,6 +41,8 @@ Nine tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. S
 
 **Receipts may gain fields and reasons in later releases.** The published output schemas allow both: they accept extra fields, and `reason` is a plain string. Ignore fields you don't know, and treat an unknown `reason` as a general refusal: the call did not do what you asked, and `message` says why.
 
+**An unknown parameter is refused before the tool runs.** This applies to all nine tools. The result has `isError: true` and a plain-text message that names the parameter, with no receipt. Parameter names are snake_case (`expected_version`), while receipt fields are camelCase.
+
 ## Install
 
 On Claude Desktop, install the one-click extension (below). Elsewhere, the recommended install is via `npx` — no clone, no build. The `npx` snippets below pin `@latest` so the MCP client picks up new releases on the next restart; without the tag, npx caches the first-resolved version and won't auto-update.
