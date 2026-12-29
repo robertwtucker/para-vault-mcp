@@ -54,6 +54,7 @@ export const updateFrontmatterSuccessSchema = receiptSuccessBaseSchema.extend({
 
 export const editSectionSuccessSchema = receiptSuccessBaseSchema.extend({
   heading: z.string(),
+  createdHeading: z.boolean(),
   mode: z.enum(["append", "prepend", "replace"]),
   version: z.string(),
 });

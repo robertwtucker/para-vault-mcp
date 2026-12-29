@@ -10,7 +10,7 @@ import {
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { JSONRPCMessage } from "@modelcontextprotocol/server";
 import { buildServer } from "../../src/server.js";
@@ -118,7 +118,7 @@ describe("edit_section over tools/call", () => {
       name: "edit_section",
       arguments: { path: rel, heading: "Log", mode: "prepend", content: "- first" },
     });
-    expect(receiptOf(prepended)).toMatchObject({ ok: true, heading: "Log", mode: "prepend" });
+    expect(receiptOf(prepended)).toMatchObject({ ok: true, heading: "## Log", mode: "prepend" });
     expect(readFileSync(file, "utf8")).toBe(MIDDLE.replace("## Log\n- old", "## Log\n- first\n- old"));
 
     writeFileSync(file, MIDDLE);
@@ -186,6 +186,62 @@ describe("edit_section over tools/call", () => {
     expect(receiptOf(created).ok).toBe(true);
     expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe("## Tasks\n- a\n## Log\n- new\n");
     await close();
+  });
+
+  describe("heading and createdHeading in the receipt", () => {
+    const NOTE = "1-Projects/Example Project/_project.md";
+    let file: string;
+    let client: Awaited<ReturnType<typeof connectClient>>;
+    beforeEach(async () => {
+      vault = makeTmpVault();
+      file = path.join(vault.path, NOTE);
+      mkdirSync(path.dirname(file), { recursive: true });
+      client = await connectClient(vault.path);
+    });
+    afterEach(() => client.close());
+
+    const edit = async (args: Record<string, unknown>) =>
+      receiptOf(
+        await client.request("tools/call", {
+          name: "edit_section",
+          arguments: { path: NOTE, mode: "append", content: "- x", ...args },
+        }),
+      );
+
+    it.each([
+      { heading: "Log" },
+      { heading: "  Log  " },
+      { heading: "Log", level: 2 },
+      { heading: "## Log" },
+      { heading: "##   Log ##  " },
+    ])("returns the edited heading for %j", async (args) => {
+      writeFileSync(file, "# Log\n\n##  Log ##\n- one\n");
+      expect(await edit(args)).toMatchObject({ ok: true, heading: "## Log", createdHeading: false });
+      expect(readFileSync(file, "utf8")).toBe("# Log\n\n##  Log ##\n- one\n- x\n");
+    });
+
+    it.each(["append", "prepend", "replace"])(
+      "reports a heading that %s added, and edits it when the heading is passed back",
+      async (mode) => {
+        writeFileSync(file, "## Fresh\n- other\n");
+        const added = await edit({ heading: "Fresh", level: 3, mode, create_if_missing: true });
+        expect(added).toMatchObject({ ok: true, heading: "### Fresh", createdHeading: true });
+        expect(readFileSync(file, "utf8")).toBe("## Fresh\n- other\n### Fresh\n- x\n");
+
+        const again = await edit({ heading: added.heading, mode: "replace", content: "- y" });
+        expect(again).toMatchObject({ ok: true, heading: "### Fresh", createdHeading: false });
+        expect(readFileSync(file, "utf8")).toBe("## Fresh\n- other\n### Fresh\n- y\n");
+      },
+    );
+
+    it("does not report a heading as added when create_if_missing finds it", async () => {
+      writeFileSync(file, "## Log\n- one\n");
+      expect(await edit({ heading: "Log", create_if_missing: true })).toMatchObject({
+        ok: true,
+        heading: "## Log",
+        createdHeading: false,
+      });
+    });
   });
 
   it("refuses duplicate headings and ignores headings that appear only in fences or frontmatter", async () => {
