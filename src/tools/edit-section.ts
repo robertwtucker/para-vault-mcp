@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 import { z } from "zod";
-import { applySectionEdit, parseHeadingInput } from "../vault/sections.js";
+import { applySectionEdit, formatHeading, parseHeadingInput } from "../vault/sections.js";
 import { writeNote } from "../vault/note-io.js";
 import type { VaultConfig } from "../vault/config.js";
 import {
@@ -48,7 +48,7 @@ const inputObjectSchema = z.object(editSectionInputSchema);
 export const editSectionTool = {
   name: "edit_section" as const,
   description:
-    "Append, prepend, or replace Markdown under a heading in an existing vault note. Returns the heading, mode, and the new sha256 version. Does not create notes. " +
+    "Append, prepend, or replace Markdown under a heading in an existing vault note. Returns the heading it edited, such as `## Log`, whether this call added that heading, the mode, and the new sha256 version. The returned heading can be passed back as `heading` without `level`. Does not create notes. " +
     refusalNote([
       "invalid_input",
       "invalid_path",
@@ -81,6 +81,7 @@ export const editSectionTool = {
           matchCount?: number;
         }
       | undefined;
+    let createdHeading = false;
 
     const written = await writeNote(vaultPath, args.path, args.expected_version, (current) => {
       const edited = applySectionEdit(current.text, {
@@ -94,6 +95,7 @@ export const editSectionTool = {
         editRefusal = edited;
         return current.text;
       }
+      createdHeading = edited.createdHeading;
       return edited.text;
     });
 
@@ -120,7 +122,8 @@ export const editSectionTool = {
     const receipt: EditSectionSuccess = {
       ok: true,
       path: written.path,
-      heading: args.heading,
+      heading: formatHeading(parsed),
+      createdHeading,
       mode: args.mode,
       version: written.version,
     };

@@ -39,7 +39,7 @@ export type SectionLocate =
     };
 
 export type SectionEdit =
-  | { ok: true; text: string; heading: HeadingSpec }
+  | { ok: true; text: string; heading: HeadingSpec; createdHeading: boolean }
   | {
       ok: false;
       reason: "invalid_input" | "heading_not_found" | "duplicate_heading";
@@ -168,6 +168,7 @@ export function applySectionEdit(raw: string, request: SectionEditRequest): Sect
     return {
       ok: true,
       heading: spec,
+      createdHeading: true,
       text: editLocatedSection(withHeading, created.section, request.mode, content, eol),
     };
   }
@@ -175,6 +176,7 @@ export function applySectionEdit(raw: string, request: SectionEditRequest): Sect
   return {
     ok: true,
     heading: spec,
+    createdHeading: false,
     text: editLocatedSection(raw, located.section, request.mode, content, eol),
   };
 }
@@ -225,7 +227,7 @@ function normalizeInsertedBreaks(content: string, eol: string): string {
   return content.replace(/\r\n/g, "\n").replace(/\n/g, eol);
 }
 
-function formatHeading(spec: HeadingSpec): string {
+export function formatHeading(spec: HeadingSpec): string {
   return `${"#".repeat(spec.level)} ${spec.title}`;
 }
 
