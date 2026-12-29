@@ -3,8 +3,14 @@
  * SPDX-License-Identifier: MIT
  */
 import { z } from "zod";
-import { appendToSection, toVaultRelative } from "../vault/daily.js";
+import {
+  appendToSection,
+  dailyNotePath,
+  toVaultRelative,
+  type SectionWriteResult,
+} from "../vault/daily.js";
 import type { VaultConfig } from "../vault/config.js";
+import { errorMessage } from "../vault/note-io.js";
 import {
   WRITE_TOOL_OUTPUT_SCHEMA,
   receiptResult,
@@ -41,10 +47,22 @@ export const logWorkTool = {
       });
     }
     const line = args.content.startsWith("- ") ? args.content : `- ${args.content}`;
-    const written = await appendToSection(vaultPath, new Date(), config.workLogSection, line, config);
+    const date = new Date();
+    const notePath = toVaultRelative(vaultPath, dailyNotePath(vaultPath, date, config));
+    let written: SectionWriteResult;
+    try {
+      written = await appendToSection(vaultPath, date, config.workLogSection, line, config);
+    } catch (e) {
+      return refusalResult({
+        ok: false as const,
+        reason: "write_failed" as const,
+        message: `Write failed: ${errorMessage(e)}`,
+        path: notePath,
+      });
+    }
     const receipt: WriteReceiptSuccess = {
       ok: true,
-      path: toVaultRelative(vaultPath, written.path),
+      path: notePath,
       section: config.workLogSection,
       position: "append",
       line,

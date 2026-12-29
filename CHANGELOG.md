@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **`capture` no longer shows the absolute vault path when its write fails.** The error quoted Node's filesystem message, which holds the full path. The call now returns a structured refusal with `isError: true`, `reason: "write_failed"`, the vault-relative `path` of the daily note, and the error code. `capture`'s `outputSchema` lists the new reason (#148).
+- **`capture` and `log_work` no longer show the absolute vault path when a write fails.** The error quoted Node's filesystem message, which holds the full path. The call now returns a structured refusal with `isError: true`, `reason: "write_failed"`, the vault-relative `path` of the daily note, and the error code. Both tools' `outputSchema` lists the new reason (#148).
 
 ## [0.8.0] - 2026-12-24
 

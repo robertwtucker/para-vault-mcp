@@ -76,18 +76,11 @@ export function refusalSchemaFor<const Reasons extends readonly [RefusalReason, 
   });
 }
 
-export const writeToolRefusalSchema = refusalSchemaFor(["too_large"]);
+export const writeToolRefusalSchema = refusalSchemaFor(["too_large", "write_failed"]);
 
 export const WRITE_TOOL_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
   writeReceiptSuccessSchema,
   writeToolRefusalSchema,
-]);
-
-export const captureRefusalSchema = refusalSchemaFor(["too_large", "write_failed"]);
-
-export const CAPTURE_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
-  writeReceiptSuccessSchema,
-  captureRefusalSchema,
 ]);
 
 export const readNoteRefusalSchema = refusalSchemaFor(["invalid_path", "not_found", "unreadable"]);
