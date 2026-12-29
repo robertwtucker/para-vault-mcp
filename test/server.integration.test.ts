@@ -404,6 +404,23 @@ describe("daily_review_status read failures over tools/call", () => {
     });
     await close();
   });
+
+  it("reports an unreadable conventions file without an absolute path", async () => {
+    vault = makeTmpVault();
+    const file = path.join(vault.path, "_system", "PARA-conventions.md");
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, "## Daily review\n");
+    chmodSync(file, 0o000);
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    const res = await request("tools/call", {
+      name: "daily_review_status",
+      arguments: { include_conventions_body: true },
+    });
+    expect(JSON.stringify(res)).not.toContain(vault.path);
+    const status = JSON.parse(res.result?.content[0].text);
+    expect(status.conventionsBody).toEqual({ content: "", truncated: false, totalBytes: 0, error: "EACCES" });
+    await close();
+  });
 });
 
 describe("MCP server with the bundled skills attached", () => {

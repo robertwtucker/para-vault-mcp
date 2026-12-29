@@ -7,6 +7,7 @@ import path from "node:path";
 import { BODY_MAX_BYTES, buildBodyEnvelope, type BodyEnvelope } from "./daily.js";
 import { CONFIG_RELATIVE_PATH } from "./config.js";
 import { parseFrontmatter } from "./frontmatter.js";
+import { errorMessage } from "./note-io.js";
 
 function errorEnvelope(message: string): BodyEnvelope {
   return { content: "", truncated: false, totalBytes: 0, error: message };
@@ -24,7 +25,7 @@ export async function readConventionsBody(vaultPath: string): Promise<BodyEnvelo
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     if (code === "ENOENT" || code === "ENOTDIR") return undefined;
-    return errorEnvelope(e instanceof Error ? e.message : String(e));
+    return errorEnvelope(errorMessage(e));
   }
   const parsed = parseFrontmatter(raw);
   if (parsed.error) return errorEnvelope(parsed.error);
