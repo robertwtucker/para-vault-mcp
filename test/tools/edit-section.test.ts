@@ -1,0 +1,374 @@
+import { createHash } from "node:crypto";
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
+import type { JSONRPCMessage } from "@modelcontextprotocol/server";
+import { buildServer } from "../../src/server.js";
+import { EDIT_SECTION_OUTPUT_SCHEMA } from "../../src/tools/receipt.js";
+import { DEFAULT_CONFIG } from "../../src/vault/config.js";
+import { makeTmpVault } from "../helpers/tmp-vault.js";
+
+interface JsonRpcResult {
+  id: number;
+  result?: Record<string, unknown>;
+  error?: { code: number; message: string };
+}
+
+async function connectClient(vaultPath: string) {
+  const { mcp } = buildServer(vaultPath, DEFAULT_CONFIG);
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const pending = new Map<number, (m: JsonRpcResult) => void>();
+  clientTransport.onmessage = (m) => {
+    const msg = m as unknown as JsonRpcResult;
+    if (msg.id !== undefined && pending.has(msg.id)) {
+      pending.get(msg.id)!(msg);
+      pending.delete(msg.id);
+    }
+  };
+  await mcp.connect(serverTransport);
+  await clientTransport.start();
+  let nextId = 0;
+  const request = (method: string, params?: unknown) =>
+    new Promise<JsonRpcResult>((resolve) => {
+      const id = ++nextId;
+      pending.set(id, resolve);
+      void clientTransport.send({ jsonrpc: "2.0", id, method, params } as JSONRPCMessage);
+    });
+  await request("initialize", {
+    protocolVersion: LATEST_PROTOCOL_VERSION,
+    capabilities: {},
+    clientInfo: { name: "edit-section-test", version: "0.0.0" },
+  });
+  await clientTransport.send({
+    jsonrpc: "2.0",
+    method: "notifications/initialized",
+  } as JSONRPCMessage);
+  return { request, close: () => clientTransport.close() };
+}
+
+function versionOf(bytes: Buffer | string): string {
+  return `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+}
+
+function receiptOf(res: JsonRpcResult) {
+  const receipt = res.result?.structuredContent;
+  expect(receipt).toEqual(JSON.parse((res.result?.content as { text: string }[])[0]!.text));
+  return EDIT_SECTION_OUTPUT_SCHEMA.parse(receipt);
+}
+
+const MIDDLE = [
+  "---",
+  "title: Sample",
+  "---",
+  "",
+  "## Tasks",
+  "- a",
+  "",
+  "## Log",
+  "- old",
+  "### Nested",
+  "- nest",
+  "",
+  "## Next",
+  "- n",
+  "",
+].join("\n");
+
+describe("edit_section over tools/call", () => {
+  let vault: { path: string; cleanup: () => void } | undefined;
+  afterEach(() => vault?.cleanup());
+
+  it("appends, prepends, and replaces only the target section", async () => {
+    vault = makeTmpVault();
+    const rel = "note.md";
+    const file = path.join(vault.path, rel);
+    writeFileSync(file, MIDDLE);
+    const { request, close } = await connectClient(vault.path);
+
+    const appended = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "## Log", mode: "append", content: "- appended" },
+    });
+    expect(appended.result?.isError).toBeFalsy();
+    const appendReceipt = receiptOf(appended);
+    expect(appendReceipt).toMatchObject({
+      ok: true,
+      path: rel,
+      heading: "## Log",
+      mode: "append",
+    });
+    if (!appendReceipt.ok) return;
+    expect(appendReceipt.version).toBe(versionOf(readFileSync(file)));
+    expect(readFileSync(file, "utf8")).toBe(
+      MIDDLE.replace("- nest\n\n## Next", "- nest\n\n- appended\n## Next"),
+    );
+
+    writeFileSync(file, MIDDLE);
+    const prepended = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "Log", mode: "prepend", content: "- first" },
+    });
+    expect(receiptOf(prepended)).toMatchObject({ ok: true, heading: "Log", mode: "prepend" });
+    expect(readFileSync(file, "utf8")).toBe(MIDDLE.replace("## Log\n- old", "## Log\n- first\n- old"));
+
+    writeFileSync(file, MIDDLE);
+    const replaced = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "## Log", mode: "replace", content: "- only" },
+    });
+    expect(receiptOf(replaced)).toMatchObject({ ok: true, mode: "replace" });
+    expect(readFileSync(file, "utf8")).toBe(
+      MIDDLE.replace("- old\n### Nested\n- nest\n\n", "- only\n"),
+    );
+
+    const last = ["## Tasks", "- a", "", "## Log", "- last", ""].join("\n");
+    writeFileSync(file, last);
+    const lastAppend = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "## Log", mode: "append", content: "- end" },
+    });
+    expect(receiptOf(lastAppend).ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe(["## Tasks", "- a", "", "## Log", "- last", "- end", ""].join("\n"));
+    await close();
+  });
+
+  it("refuses a missing heading unless create_if_missing adds it at the end", async () => {
+    vault = makeTmpVault();
+    const rel = "note.md";
+    const original = "## Tasks\n- a\n";
+    writeFileSync(path.join(vault.path, rel), original);
+    const { request, close } = await connectClient(vault.path);
+
+    const refused = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "## Log", mode: "append", content: "- new" },
+    });
+    expect(refused.result?.isError).toBe(true);
+    expect(receiptOf(refused)).toMatchObject({ ok: false, reason: "heading_not_found", path: rel });
+    expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe(original);
+
+    const created = await request("tools/call", {
+      name: "edit_section",
+      arguments: {
+        path: rel,
+        heading: "## Log",
+        mode: "append",
+        content: "- new",
+        create_if_missing: true,
+      },
+    });
+    expect(receiptOf(created).ok).toBe(true);
+    expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe("## Tasks\n- a\n## Log\n- new\n");
+    await close();
+  });
+
+  it("refuses duplicate headings and ignores headings that appear only in fences or frontmatter", async () => {
+    vault = makeTmpVault();
+    const rel = "note.md";
+    const duplicates = "## Log\n- a\n\n## Log\n- b\n";
+    writeFileSync(path.join(vault.path, rel), duplicates);
+    const { request, close } = await connectClient(vault.path);
+
+    const dup = await request("tools/call", {
+      name: "edit_section",
+      arguments: {
+        path: rel,
+        heading: "## Log",
+        mode: "append",
+        content: "- c",
+        create_if_missing: true,
+      },
+    });
+    expect(dup.result?.isError).toBe(true);
+    expect(receiptOf(dup)).toMatchObject({
+      ok: false,
+      reason: "duplicate_heading",
+      matchCount: 2,
+    });
+    expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe(duplicates);
+
+    const fenced = "```\n## Log\n```\n";
+    writeFileSync(path.join(vault.path, rel), fenced);
+    const fenceMiss = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "## Log", mode: "append", content: "- x" },
+    });
+    expect(receiptOf(fenceMiss)).toMatchObject({ ok: false, reason: "heading_not_found" });
+    expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe(fenced);
+
+    const tilde = "~~~\n## Log\n~~~\n## Tasks\n- a\n";
+    writeFileSync(path.join(vault.path, rel), tilde);
+    const tildeMiss = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "## Log", mode: "replace", content: "- x" },
+    });
+    expect(receiptOf(tildeMiss)).toMatchObject({ ok: false, reason: "heading_not_found" });
+
+    const unclosed = "```\n## Log\n## Tasks\n";
+    writeFileSync(path.join(vault.path, rel), unclosed);
+    const unclosedMiss = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "## Tasks", mode: "append", content: "- x" },
+    });
+    expect(receiptOf(unclosedMiss)).toMatchObject({ ok: false, reason: "heading_not_found" });
+
+    const frontmatter = "---\nheading: ## Log\n---\n## Tasks\n- a\n";
+    writeFileSync(path.join(vault.path, rel), frontmatter);
+    const yamlMiss = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "## Log", mode: "append", content: "- x" },
+    });
+    expect(receiptOf(yamlMiss)).toMatchObject({ ok: false, reason: "heading_not_found" });
+    expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe(frontmatter);
+    await close();
+  });
+
+  it("refuses a stale expected_version, leaves the file unchanged, and reports the current version", async () => {
+    vault = makeTmpVault();
+    const rel = "note.md";
+    const original = "## Log\n- old\n";
+    writeFileSync(path.join(vault.path, rel), original);
+    const { request, close } = await connectClient(vault.path);
+    const res = await request("tools/call", {
+      name: "edit_section",
+      arguments: {
+        path: rel,
+        heading: "## Log",
+        mode: "append",
+        content: "- new",
+        expected_version: versionOf("other\n"),
+      },
+    });
+    expect(res.result?.isError).toBe(true);
+    expect(receiptOf(res)).toMatchObject({
+      ok: false,
+      reason: "version_conflict",
+      version: versionOf(original),
+      path: rel,
+    });
+    expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe(original);
+    await close();
+  });
+
+  it("leaves no temp file behind when the write fails", async () => {
+    vault = makeTmpVault();
+    const rel = "note.md";
+    const original = "## Log\n- old\n";
+    writeFileSync(path.join(vault.path, rel), original);
+    chmodSync(vault.path, 0o555);
+    const { request, close } = await connectClient(vault.path);
+    try {
+      const res = await request("tools/call", {
+        name: "edit_section",
+        arguments: { path: rel, heading: "## Log", mode: "append", content: "- new" },
+      });
+      expect(res.result?.isError).toBe(true);
+      expect(receiptOf(res)).toMatchObject({ ok: false, reason: "write_failed" });
+      expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe(original);
+      expect(readdirSync(vault.path).filter((name) => name.endsWith(".tmp"))).toEqual([]);
+    } finally {
+      chmodSync(vault.path, 0o755);
+      await close();
+    }
+  });
+
+  it("refuses out-of-scope paths, reserved dirs, and missing notes", async () => {
+    vault = makeTmpVault();
+    const outside = mkdtempSync(path.join(tmpdir(), "edit-section-out-"));
+    writeFileSync(path.join(outside, "secret.md"), "## Log\n");
+    symlinkSync(path.join(outside, "secret.md"), path.join(vault.path, "escape.md"));
+    mkdirSync(path.join(vault.path, ".obsidian"), { recursive: true });
+    writeFileSync(path.join(vault.path, ".obsidian", "app.md"), "## Log\n");
+    mkdirSync(path.join(vault.path, ".git"), { recursive: true });
+    writeFileSync(path.join(vault.path, ".git", "note.md"), "## Log\n");
+    const { request, close } = await connectClient(vault.path);
+
+    const cases: { path: string; reason: string }[] = [
+      { path: path.join(outside, "secret.md"), reason: "invalid_path" },
+      { path: "../secret.md", reason: "invalid_path" },
+      { path: "escape.md", reason: "invalid_path" },
+      { path: ".obsidian/app.md", reason: "invalid_path" },
+      { path: ".git/note.md", reason: "invalid_path" },
+      { path: "missing.md", reason: "not_found" },
+    ];
+    for (const testCase of cases) {
+      const res = await request("tools/call", {
+        name: "edit_section",
+        arguments: { path: testCase.path, heading: "## Log", mode: "append", content: "- x" },
+      });
+      expect(res.result?.isError).toBe(true);
+      expect(receiptOf(res)).toMatchObject({ ok: false, reason: testCase.reason });
+    }
+    rmSync(outside, { recursive: true, force: true });
+    await close();
+  });
+
+  it("refuses invalid heading inputs and a level that disagrees with ATX marks", async () => {
+    vault = makeTmpVault();
+    const rel = "note.md";
+    const original = "## Log\n- old\n";
+    writeFileSync(path.join(vault.path, rel), original);
+    const { request, close } = await connectClient(vault.path);
+
+    const cases = [
+      { heading: "", mode: "append" as const },
+      { heading: "Log\nMore", mode: "append" as const },
+      { heading: "Log", level: 0, mode: "append" as const },
+      { heading: "## Log", level: 1, mode: "append" as const },
+    ];
+    for (const testCase of cases) {
+      const res = await request("tools/call", {
+        name: "edit_section",
+        arguments: { path: rel, content: "- x", ...testCase },
+      });
+      expect(res.result?.isError).toBe(true);
+      expect(receiptOf(res)).toMatchObject({ ok: false, reason: "invalid_input" });
+      expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe(original);
+    }
+    await close();
+  });
+
+  it("keeps CRLF bytes outside the inserted lines", async () => {
+    vault = makeTmpVault();
+    const rel = "crlf.md";
+    const original = "---\r\ntitle: Keep\r\n---\r\n## Log\r\n- old\r\n";
+    writeFileSync(path.join(vault.path, rel), original);
+    const { request, close } = await connectClient(vault.path);
+    const res = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "## Log", mode: "append", content: "- new" },
+    });
+    expect(receiptOf(res).ok).toBe(true);
+    expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe(
+      "---\r\ntitle: Keep\r\n---\r\n## Log\r\n- old\r\n- new\r\n",
+    );
+    await close();
+  });
+
+  it("advertises a write tool with destructiveHint and outputSchema", async () => {
+    vault = makeTmpVault();
+    const { request, close } = await connectClient(vault.path);
+    const res = await request("tools/list", {});
+    const tool = (
+      (res.result?.tools as {
+        name: string;
+        annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+        outputSchema?: unknown;
+      }[]) ?? []
+    ).find((item) => item.name === "edit_section");
+    expect(tool?.annotations?.readOnlyHint).toBe(false);
+    expect(tool?.annotations?.destructiveHint).toBe(true);
+    expect(tool?.outputSchema).toBeDefined();
+    await close();
+  });
+});

@@ -117,6 +117,7 @@ describe.skipIf(!process.env.MCPB_BUNDLE_TEST)("staged .mcpb bundle", () => {
     expect(toolNames.sort()).toEqual([
       "capture",
       "daily_review_status",
+      "edit_section",
       "find_project",
       "log_work",
       "next_action",

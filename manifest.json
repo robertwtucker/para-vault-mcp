@@ -57,6 +57,10 @@
     {
       "name": "update_frontmatter",
       "description": "Set or delete YAML frontmatter keys on an existing vault note."
+    },
+    {
+      "name": "edit_section",
+      "description": "Append, prepend, or replace Markdown under a heading in an existing vault note."
     }
   ],
   "compatibility": {
