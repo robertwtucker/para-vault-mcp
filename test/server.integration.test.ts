@@ -97,6 +97,7 @@ describe("MCP server over the real wire protocol", () => {
       "log_work",
       "next_action",
       "read_note",
+      "update_frontmatter",
     ]);
     await close();
   });
@@ -240,6 +241,10 @@ describe("capture and log_work receipts over tools/call", () => {
       } else if (tool.name === "read_note") {
         expect(tool.outputSchema).toBeDefined();
         expect(tool.annotations?.readOnlyHint).toBe(true);
+      } else if (tool.name === "update_frontmatter") {
+        expect(tool.outputSchema).toBeDefined();
+        expect(tool.annotations?.readOnlyHint).toBe(false);
+        expect(tool.annotations?.destructiveHint).toBe(true);
       } else {
         expect(tool.outputSchema).toBeUndefined();
       }
