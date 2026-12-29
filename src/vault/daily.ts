@@ -286,10 +286,9 @@ function upsertSectionAppend(content: string, section: string, entry: string, eo
   const sectionEnd = nextHeading === -1 ? content.length : afterHeading + nextHeading + 1;
   const before = content.slice(0, sectionEnd).replace(/\s*$/, "");
   // Reuse the note's own breaks, because one note can mix LF and CRLF.
-  const breaks = content.slice(before.length, sectionEnd).match(/\r?\n/g) ?? [];
-  const lastLineBreak = breaks[0] ?? eol;
-  const blankLine = breaks.length > 1 ? breaks[breaks.length - 1]! : eol;
-  return `${before}${lastLineBreak}${entry}${eol}${blankLine}${content.slice(sectionEnd)}`;
+  const gap = content.slice(before.length, sectionEnd);
+  const [, lastLineBreak = eol, blankLines = ""] = gap.match(/^[^\n]*?(\r?\n)([^]*)$/) ?? [];
+  return `${before}${lastLineBreak}${entry}${eol}${blankLines || eol}${content.slice(sectionEnd)}`;
 }
 
 export async function prependToSectionList(
