@@ -162,11 +162,7 @@
                 "maximum": 9007199254740991
               },
               "reason": {
-                "type": "string",
-                "enum": [
-                  "too_large",
-                  "write_failed"
-                ]
+                "type": "string"
               }
             },
             "required": [
@@ -270,11 +266,7 @@
                 "maximum": 9007199254740991
               },
               "reason": {
-                "type": "string",
-                "enum": [
-                  "too_large",
-                  "write_failed"
-                ]
+                "type": "string"
               }
             },
             "required": [
@@ -400,12 +392,7 @@
                 "maximum": 9007199254740991
               },
               "reason": {
-                "type": "string",
-                "enum": [
-                  "invalid_path",
-                  "not_found",
-                  "unreadable"
-                ]
+                "type": "string"
               }
             },
             "required": [
@@ -554,16 +541,7 @@
                 "maximum": 9007199254740991
               },
               "reason": {
-                "type": "string",
-                "enum": [
-                  "invalid_input",
-                  "invalid_path",
-                  "not_found",
-                  "unreadable",
-                  "write_failed",
-                  "version_conflict",
-                  "invalid_frontmatter"
-                ]
+                "type": "string"
               }
             },
             "required": [
@@ -696,17 +674,7 @@
                 "maximum": 9007199254740991
               },
               "reason": {
-                "type": "string",
-                "enum": [
-                  "invalid_input",
-                  "invalid_path",
-                  "not_found",
-                  "unreadable",
-                  "write_failed",
-                  "version_conflict",
-                  "heading_not_found",
-                  "duplicate_heading"
-                ]
+                "type": "string"
               }
             },
             "required": [
@@ -806,18 +774,7 @@
                 "maximum": 9007199254740991
               },
               "reason": {
-                "type": "string",
-                "enum": [
-                  "invalid_input",
-                  "invalid_path",
-                  "not_found",
-                  "unreadable",
-                  "write_failed",
-                  "version_conflict",
-                  "match_not_found",
-                  "multiple_matches",
-                  "frontmatter_overlap"
-                ]
+                "type": "string"
               }
             },
             "required": [

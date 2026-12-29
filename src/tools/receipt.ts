@@ -4,23 +4,20 @@
  */
 import { z } from "zod";
 
-export const REFUSAL_REASONS = [
-  "too_large",
-  "invalid_input",
-  "invalid_path",
-  "not_found",
-  "unreadable",
-  "write_failed",
-  "version_conflict",
-  "invalid_frontmatter",
-  "heading_not_found",
-  "duplicate_heading",
-  "match_not_found",
-  "multiple_matches",
-  "frontmatter_overlap",
-] as const;
-
-export type RefusalReason = (typeof REFUSAL_REASONS)[number];
+export type RefusalReason =
+  | "too_large"
+  | "invalid_input"
+  | "invalid_path"
+  | "not_found"
+  | "unreadable"
+  | "write_failed"
+  | "version_conflict"
+  | "invalid_frontmatter"
+  | "heading_not_found"
+  | "duplicate_heading"
+  | "match_not_found"
+  | "multiple_matches"
+  | "frontmatter_overlap";
 
 // z.object is not enough: for output schemas Zod publishes it with
 // additionalProperties: false, so clients would reject fields added later.
@@ -60,84 +57,41 @@ export const patchNoteSuccessSchema = receiptSuccessBaseSchema.extend({
   version: z.string(),
 });
 
-const refusalFields = {
-  ok: z.literal(false as const),
+// reason is published as a plain string, so that adding one later does not
+// break clients. RefusalReason limits what this server can send.
+export const refusalSchema = z.looseObject({
+  ok: z.literal(false),
   message: z.string(),
   path: z.string().optional(),
   version: z.string().optional(),
   limitBytes: z.number().int().positive().optional(),
   matchCount: z.number().int().nonnegative().optional(),
-};
-
-export function refusalSchemaFor<const Reasons extends readonly [RefusalReason, ...RefusalReason[]]>(
-  reasons: Reasons,
-) {
-  return z.looseObject({
-    ...refusalFields,
-    reason: z.enum(reasons),
-  });
-}
-
-export const writeToolRefusalSchema = refusalSchemaFor(["too_large", "write_failed"]);
+  reason: z.string(),
+});
 
 export const WRITE_TOOL_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
   writeReceiptSuccessSchema,
-  writeToolRefusalSchema,
+  refusalSchema,
 ]);
-
-export const readNoteRefusalSchema = refusalSchemaFor(["invalid_path", "not_found", "unreadable"]);
 
 export const READ_NOTE_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
   readNoteSuccessSchema,
-  readNoteRefusalSchema,
-]);
-
-export const updateFrontmatterRefusalSchema = refusalSchemaFor([
-  "invalid_input",
-  "invalid_path",
-  "not_found",
-  "unreadable",
-  "write_failed",
-  "version_conflict",
-  "invalid_frontmatter",
+  refusalSchema,
 ]);
 
 export const UPDATE_FRONTMATTER_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
   updateFrontmatterSuccessSchema,
-  updateFrontmatterRefusalSchema,
-]);
-
-export const editSectionRefusalSchema = refusalSchemaFor([
-  "invalid_input",
-  "invalid_path",
-  "not_found",
-  "unreadable",
-  "write_failed",
-  "version_conflict",
-  "heading_not_found",
-  "duplicate_heading",
+  refusalSchema,
 ]);
 
 export const EDIT_SECTION_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
   editSectionSuccessSchema,
-  editSectionRefusalSchema,
-]);
-
-export const patchNoteRefusalSchema = refusalSchemaFor([
-  "invalid_input",
-  "invalid_path",
-  "not_found",
-  "unreadable",
-  "write_failed",
-  "version_conflict",
-  "match_not_found",
-  "multiple_matches",
-  "frontmatter_overlap",
+  refusalSchema,
 ]);
 
 export const PATCH_NOTE_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
   patchNoteSuccessSchema,
-  patchNoteRefusalSchema,
+  refusalSchema,
 ]);
 
 // Loose schemas infer an index signature, which would let a handler send a
@@ -145,7 +99,6 @@ export const PATCH_NOTE_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
 type KnownFields<T> = { [K in keyof T as string extends K ? never : K]: T[K] };
 
 export type WriteReceiptSuccess = KnownFields<z.infer<typeof writeReceiptSuccessSchema>>;
-export type WriteToolRefusal = z.infer<typeof writeToolRefusalSchema>;
 export type WriteToolOutput = z.infer<typeof WRITE_TOOL_OUTPUT_SCHEMA>;
 export type ReadNoteSuccess = KnownFields<z.infer<typeof readNoteSuccessSchema>>;
 export type ReadNoteOutput = z.infer<typeof READ_NOTE_OUTPUT_SCHEMA>;
@@ -155,6 +108,11 @@ export type EditSectionSuccess = KnownFields<z.infer<typeof editSectionSuccessSc
 export type EditSectionOutput = z.infer<typeof EDIT_SECTION_OUTPUT_SCHEMA>;
 export type PatchNoteSuccess = KnownFields<z.infer<typeof patchNoteSuccessSchema>>;
 export type PatchNoteOutput = z.infer<typeof PATCH_NOTE_OUTPUT_SCHEMA>;
+
+export type Refusal<Reason extends RefusalReason = RefusalReason> = Omit<
+  KnownFields<z.infer<typeof refusalSchema>>,
+  "reason"
+> & { reason: Reason };
 
 export interface ToolReceiptResult<T extends object> {
   content: { type: "text"; text: string }[];
@@ -169,7 +127,9 @@ export function receiptResult<T extends object>(structuredContent: T): ToolRecei
   };
 }
 
-export function refusalResult<T extends { ok: false }>(structuredContent: T): ToolReceiptResult<T> {
+export function refusalResult<Reason extends RefusalReason>(
+  structuredContent: Refusal<Reason>,
+): ToolReceiptResult<Refusal<Reason>> {
   return {
     ...receiptResult(structuredContent),
     isError: true,

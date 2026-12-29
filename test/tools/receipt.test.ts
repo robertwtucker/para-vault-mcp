@@ -3,7 +3,7 @@ import {
   WRITE_TOOL_OUTPUT_SCHEMA,
   receiptResult,
   refusalResult,
-  refusalSchemaFor,
+  refusalSchema,
   writeReceiptSuccessSchema,
 } from "../../src/tools/receipt.js";
 
@@ -63,7 +63,7 @@ describe("receipt helpers", () => {
     ).toBe(false);
   });
 
-  it("accepts a too_large refusal on the capture/log_work output schema and rejects other reasons", () => {
+  it("accepts a too_large refusal and an unknown reason on the capture/log_work output schema", () => {
     const refusal = {
       ok: false,
       reason: "too_large",
@@ -71,20 +71,26 @@ describe("receipt helpers", () => {
       limitBytes: 8192,
     };
     expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(refusal)).toEqual(refusal);
-    expect(
-      WRITE_TOOL_OUTPUT_SCHEMA.safeParse({
-        ok: false,
-        reason: "not_found",
-        message: "missing",
-      }).success,
-    ).toBe(false);
+    const unknown = { ok: false, reason: "added_later", message: "new" };
+    expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(unknown)).toEqual(unknown);
   });
 
-  it("builds a refusal schema that lists only the reasons a tool can return", () => {
-    const schema = refusalSchemaFor(["too_large"]);
-    expect(schema.parse({ ok: false, reason: "too_large", message: "nope", limitBytes: 8192 }).reason).toBe(
+  it("accepts any string as the reason in the refusal schema, and nothing else", () => {
+    expect(refusalSchema.parse({ ok: false, reason: "too_large", message: "nope", limitBytes: 8192 }).reason).toBe(
       "too_large",
     );
-    expect(schema.safeParse({ ok: false, reason: "write_failed", message: "io" }).success).toBe(false);
+    expect(refusalSchema.safeParse({ ok: false, reason: "added_later", message: "io" }).success).toBe(true);
+    expect(refusalSchema.safeParse({ ok: false, reason: 1, message: "io" }).success).toBe(false);
+    expect(refusalSchema.safeParse({ ok: false, message: "io" }).success).toBe(false);
+  });
+
+  // pnpm typecheck fails here if refusalResult starts to accept an unknown reason.
+  it("does not let server code send a reason outside the union", () => {
+    // @ts-expect-error -- not in RefusalReason
+    refusalResult({ ok: false, reason: "added_later", message: "new" });
+    // @ts-expect-error -- a plain string could hold any reason
+    refusalResult({ ok: false, reason: "too_large" as string, message: "new" });
+    // @ts-expect-error -- a refusal always has a reason
+    refusalResult({ ok: false, message: "new" });
   });
 });

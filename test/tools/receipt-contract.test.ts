@@ -148,6 +148,16 @@ describe("receipt contract published by tools/list", () => {
     expect(accepts({ ...refusal, addedLater: { nested: true } })).toBe(true);
   });
 
+  it.each(TOOL_NAMES)("%s publishes reason as a plain string", (name) => {
+    const { reason } = contract(name).tool.outputSchema.oneOf[1]!.properties;
+    expect(reason).toEqual({ type: "string" });
+  });
+
+  it.each(TOOL_NAMES)("%s accepts a refusal with a reason it does not know", (name) => {
+    const { refusal, accepts } = contract(name);
+    expect(accepts({ ...refusal, reason: "added_later" })).toBe(true);
+  });
+
   it.each(TOOL_NAMES)("%s still requires each required field and checks its type", (name) => {
     const { tool, success, refusal, accepts } = contract(name);
     const [successBranch, refusalBranch] = tool.outputSchema.oneOf;
