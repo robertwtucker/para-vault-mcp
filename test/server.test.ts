@@ -14,6 +14,7 @@ describe("buildServer", () => {
     expect(tools.sort()).toEqual([
       "capture",
       "daily_review_status",
+      "edit_section",
       "find_project",
       "log_work",
       "next_action",

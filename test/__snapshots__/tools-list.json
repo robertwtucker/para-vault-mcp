@@ -573,6 +573,149 @@
           }
         ]
       }
+    },
+    {
+      "name": "edit_section",
+      "description": "Append, prepend, or replace Markdown under a heading in an existing vault note. Returns the heading, mode, and the new sha256 version. Does not create notes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Vault-relative path to an existing Markdown note, for example `1-Projects/Build TX Homestead/_project.md`."
+          },
+          "heading": {
+            "type": "string",
+            "description": "ATX heading such as `## Log`, or a bare title such as `Log`."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "append",
+              "prepend",
+              "replace"
+            ],
+            "description": "How to change the section body."
+          },
+          "content": {
+            "type": "string",
+            "description": "Markdown to insert or substitute in the section."
+          },
+          "level": {
+            "description": "Heading level 1-6. Defaults to 2 for a bare title. Must match ATX marks when both are given.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "create_if_missing": {
+            "description": "When true, add the heading at the end of the note if it is missing. Default false.",
+            "type": "boolean"
+          },
+          "expected_version": {
+            "description": "sha256 version from read_note. The write is refused if the file changed since that read.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "heading",
+          "mode",
+          "content"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true
+      },
+      "outputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": true
+              },
+              "path": {
+                "type": "string"
+              },
+              "heading": {
+                "type": "string"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "append",
+                  "prepend",
+                  "replace"
+                ]
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "path",
+              "heading",
+              "mode",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": false
+              },
+              "message": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "limitBytes": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "matchCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "invalid_input",
+                  "invalid_path",
+                  "not_found",
+                  "unreadable",
+                  "write_failed",
+                  "version_conflict",
+                  "heading_not_found",
+                  "duplicate_heading"
+                ]
+              }
+            },
+            "required": [
+              "ok",
+              "message",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
     }
   ]
 }
