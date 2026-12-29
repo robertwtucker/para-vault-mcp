@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Every tool refuses a parameter it does not know.** `find_project`, `next_action`, `capture`, `log_work`, and `daily_review_status` ignored unknown parameters until now, so a misspelled name was dropped and the call could report success without it. All nine tools now return `isError: true` with a plain-text message that names the parameter, such as `Unrecognized key: "expectedVersion"`, and do nothing else. In `tools/list`, each `inputSchema` has `additionalProperties: false`. Calls with only documented parameters behave as before (#157).
 - **`capture` and `log_work` text is the receipt JSON.** Success and refusal each return one text block containing `JSON.stringify(structuredContent)`, replacing the previous human sentences. The refusal `message` carries the readable explanation (#83).
 
 ### Fixed
