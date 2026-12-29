@@ -9,6 +9,7 @@ import { writeNote } from "../vault/note-io.js";
 import {
   PATCH_NOTE_OUTPUT_SCHEMA,
   receiptResult,
+  refusalNote,
   refusalResult,
   type PatchNoteSuccess,
 } from "./receipt.js";
@@ -46,7 +47,18 @@ interface PatchRefusal {
 export const patchNoteTool = {
   name: "patch_note" as const,
   description:
-    "Replace one exact piece of text in the body of an existing vault note. Refuses text that matches zero times or more than once. Everything outside the match stays byte-identical. Use update_frontmatter for frontmatter. Returns the new sha256 version. Does not create notes.",
+    "Replace one exact piece of text in the body of an existing vault note. Refuses text that matches zero times or more than once. Everything outside the match stays byte-identical. Use update_frontmatter for frontmatter. Returns the new sha256 version. Does not create notes. " +
+    refusalNote([
+      "invalid_input",
+      "invalid_path",
+      "not_found",
+      "unreadable",
+      "write_failed",
+      "version_conflict",
+      "match_not_found",
+      "multiple_matches",
+      "frontmatter_overlap",
+    ]),
   inputSchema: patchNoteInputSchema,
   outputSchema: PATCH_NOTE_OUTPUT_SCHEMA,
   annotations: { readOnlyHint: false, destructiveHint: true },

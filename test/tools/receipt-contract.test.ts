@@ -6,6 +6,12 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { InMemoryTransport, LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/server";
 import type { JSONRPCMessage } from "@modelcontextprotocol/server";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/server/validators/ajv";
+import { captureTool } from "../../src/tools/capture.js";
+import { editSectionTool } from "../../src/tools/edit-section.js";
+import { logWorkTool } from "../../src/tools/log-work.js";
+import { patchNoteTool } from "../../src/tools/patch-note.js";
+import { readNoteTool } from "../../src/tools/read-note.js";
+import { updateFrontmatterTool } from "../../src/tools/update-frontmatter.js";
 import { buildServer } from "../../src/server.js";
 import { DEFAULT_CONFIG } from "../../src/vault/config.js";
 import { makeTmpVault } from "../helpers/tmp-vault.js";
@@ -76,6 +82,58 @@ const CALLS = {
 } as const;
 
 type ToolName = keyof typeof CALLS;
+
+type ReasonsOf<Tool extends { handler: (...args: never[]) => Promise<{ structuredContent: object }> }> =
+  Record<
+    Extract<Awaited<ReturnType<Tool["handler"]>>["structuredContent"], { ok: false }>["reason"],
+    true
+  >;
+
+// The types come from the handlers, so pnpm typecheck fails when a tool gains
+// or loses a reason and this list, which the documentation is checked against,
+// does not.
+const REASONS: {
+  capture: ReasonsOf<typeof captureTool>;
+  log_work: ReasonsOf<typeof logWorkTool>;
+  read_note: ReasonsOf<typeof readNoteTool>;
+  update_frontmatter: ReasonsOf<typeof updateFrontmatterTool>;
+  edit_section: ReasonsOf<typeof editSectionTool>;
+  patch_note: ReasonsOf<typeof patchNoteTool>;
+} = {
+  capture: { too_large: true, write_failed: true },
+  log_work: { too_large: true, write_failed: true },
+  read_note: { invalid_path: true, not_found: true, unreadable: true },
+  update_frontmatter: {
+    invalid_input: true,
+    invalid_path: true,
+    not_found: true,
+    unreadable: true,
+    write_failed: true,
+    version_conflict: true,
+    invalid_frontmatter: true,
+  },
+  edit_section: {
+    invalid_input: true,
+    invalid_path: true,
+    not_found: true,
+    unreadable: true,
+    write_failed: true,
+    version_conflict: true,
+    heading_not_found: true,
+    duplicate_heading: true,
+  },
+  patch_note: {
+    invalid_input: true,
+    invalid_path: true,
+    not_found: true,
+    unreadable: true,
+    write_failed: true,
+    version_conflict: true,
+    match_not_found: true,
+    multiple_matches: true,
+    frontmatter_overlap: true,
+  },
+};
 type Receipt = Record<string, unknown>;
 interface PublishedTool {
   name: string;
@@ -156,6 +214,13 @@ describe("receipt contract published by tools/list", () => {
   it.each(TOOL_NAMES)("%s accepts a refusal with a reason it does not know", (name) => {
     const { refusal, accepts } = contract(name);
     expect(accepts({ ...refusal, reason: "added_later" })).toBe(true);
+  });
+
+  it.each(TOOL_NAMES)("%s lists its reasons in its description", (name) => {
+    const { description } = contract(name).tool;
+    const listed = /Refusal reasons: ([a-z_, ]+)\./.exec(description)?.[1]?.split(", ");
+    expect(listed?.sort()).toEqual(Object.keys(REASONS[name]).sort());
+    expect(description).toContain("Treat an unknown reason as a general refusal.");
   });
 
   it.each(TOOL_NAMES)("%s still requires each required field and checks its type", (name) => {

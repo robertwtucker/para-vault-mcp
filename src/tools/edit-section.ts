@@ -9,6 +9,7 @@ import type { VaultConfig } from "../vault/config.js";
 import {
   EDIT_SECTION_OUTPUT_SCHEMA,
   receiptResult,
+  refusalNote,
   refusalResult,
   type EditSectionSuccess,
 } from "./receipt.js";
@@ -47,7 +48,17 @@ const inputObjectSchema = z.object(editSectionInputSchema);
 export const editSectionTool = {
   name: "edit_section" as const,
   description:
-    "Append, prepend, or replace Markdown under a heading in an existing vault note. Returns the heading, mode, and the new sha256 version. Does not create notes.",
+    "Append, prepend, or replace Markdown under a heading in an existing vault note. Returns the heading, mode, and the new sha256 version. Does not create notes. " +
+    refusalNote([
+      "invalid_input",
+      "invalid_path",
+      "not_found",
+      "unreadable",
+      "write_failed",
+      "version_conflict",
+      "heading_not_found",
+      "duplicate_heading",
+    ]),
   inputSchema: editSectionInputSchema,
   outputSchema: EDIT_SECTION_OUTPUT_SCHEMA,
   annotations: { readOnlyHint: false, destructiveHint: true },

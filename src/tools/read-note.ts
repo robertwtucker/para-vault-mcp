@@ -9,6 +9,7 @@ import type { VaultConfig } from "../vault/config.js";
 import {
   READ_NOTE_OUTPUT_SCHEMA,
   receiptResult,
+  refusalNote,
   refusalResult,
   type ReadNoteSuccess,
 } from "./receipt.js";
@@ -30,7 +31,8 @@ const inputObjectSchema = z.object(readNoteInputSchema);
 export const readNoteTool = {
   name: "read_note" as const,
   description:
-    "Read a vault Markdown note: parsed frontmatter, the raw frontmatter block, the body, and a sha256 version hash of the file's raw bytes for expected_version on later writes.",
+    "Read a vault Markdown note: parsed frontmatter, the raw frontmatter block, the body, and a sha256 version hash of the file's raw bytes for expected_version on later writes. " +
+    refusalNote(["invalid_path", "not_found", "unreadable"]),
   inputSchema: readNoteInputSchema,
   outputSchema: READ_NOTE_OUTPUT_SCHEMA,
   annotations: { readOnlyHint: true },

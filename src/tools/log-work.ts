@@ -14,6 +14,7 @@ import { errorMessage } from "../vault/note-io.js";
 import {
   WRITE_TOOL_OUTPUT_SCHEMA,
   receiptResult,
+  refusalNote,
   refusalResult,
   type WriteReceiptSuccess,
 } from "./receipt.js";
@@ -34,7 +35,8 @@ const inputObjectSchema = z.object(logWorkInputSchema);
 export const logWorkTool = {
   name: "log_work" as const,
   description:
-    "Log a work-log entry (something done or worked on) to today's daily-note Work Log section.",
+    "Log a work-log entry (something done or worked on) to today's daily-note Work Log section. " +
+    refusalNote(["too_large", "write_failed"]),
   inputSchema: logWorkInputSchema,
   outputSchema: WRITE_TOOL_OUTPUT_SCHEMA,
   async handler(args: z.infer<typeof inputObjectSchema>, vaultPath: string, config: VaultConfig) {

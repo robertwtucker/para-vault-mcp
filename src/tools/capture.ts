@@ -14,6 +14,7 @@ import { errorMessage } from "../vault/note-io.js";
 import {
   WRITE_TOOL_OUTPUT_SCHEMA,
   receiptResult,
+  refusalNote,
   refusalResult,
   type WriteReceiptSuccess,
 } from "./receipt.js";
@@ -34,7 +35,8 @@ const inputObjectSchema = z.object(captureInputSchema);
 export const captureTool = {
   name: "capture" as const,
   description:
-    "Capture an idea, URL, or quick note into today's daily-note Captures section for later processing.",
+    "Capture an idea, URL, or quick note into today's daily-note Captures section for later processing. " +
+    refusalNote(["too_large", "write_failed"]),
   inputSchema: captureInputSchema,
   outputSchema: WRITE_TOOL_OUTPUT_SCHEMA,
   async handler(args: z.infer<typeof inputObjectSchema>, vaultPath: string, config: VaultConfig) {
