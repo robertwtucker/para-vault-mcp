@@ -83,6 +83,13 @@ export const WRITE_TOOL_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
   writeToolRefusalSchema,
 ]);
 
+export const captureRefusalSchema = refusalSchemaFor(["too_large", "write_failed"]);
+
+export const CAPTURE_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
+  writeReceiptSuccessSchema,
+  captureRefusalSchema,
+]);
+
 export const readNoteRefusalSchema = refusalSchemaFor(["invalid_path", "not_found", "unreadable"]);
 
 export const READ_NOTE_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [

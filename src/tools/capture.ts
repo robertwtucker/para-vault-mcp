@@ -3,10 +3,16 @@
  * SPDX-License-Identifier: MIT
  */
 import { z } from "zod";
-import { prependToSectionList, toVaultRelative } from "../vault/daily.js";
-import type { VaultConfig } from "../vault/config.js";
 import {
-  WRITE_TOOL_OUTPUT_SCHEMA,
+  dailyNotePath,
+  prependToSectionList,
+  toVaultRelative,
+  type SectionWriteResult,
+} from "../vault/daily.js";
+import type { VaultConfig } from "../vault/config.js";
+import { errorMessage } from "../vault/note-io.js";
+import {
+  CAPTURE_OUTPUT_SCHEMA,
   receiptResult,
   refusalResult,
   type WriteReceiptSuccess,
@@ -30,7 +36,7 @@ export const captureTool = {
   description:
     "Capture an idea, URL, or quick note into today's daily-note Captures section for later processing.",
   inputSchema: captureInputSchema,
-  outputSchema: WRITE_TOOL_OUTPUT_SCHEMA,
+  outputSchema: CAPTURE_OUTPUT_SCHEMA,
   async handler(args: z.infer<typeof inputObjectSchema>, vaultPath: string, config: VaultConfig) {
     if (Buffer.byteLength(args.content, "utf8") > MAX_BYTES) {
       return refusalResult({
@@ -41,10 +47,22 @@ export const captureTool = {
       });
     }
     const line = args.content.startsWith("- ") ? args.content : `- ${args.content}`;
-    const written = await prependToSectionList(vaultPath, new Date(), config.captureSection, line, config);
+    const date = new Date();
+    const notePath = toVaultRelative(vaultPath, dailyNotePath(vaultPath, date, config));
+    let written: SectionWriteResult;
+    try {
+      written = await prependToSectionList(vaultPath, date, config.captureSection, line, config);
+    } catch (e) {
+      return refusalResult({
+        ok: false as const,
+        reason: "write_failed" as const,
+        message: `Write failed: ${errorMessage(e)}`,
+        path: notePath,
+      });
+    }
     const receipt: WriteReceiptSuccess = {
       ok: true,
-      path: toVaultRelative(vaultPath, written.path),
+      path: notePath,
       section: config.captureSection,
       position: "prepend",
       line,

@@ -348,6 +348,6 @@ function errno(e: unknown): string | undefined {
 }
 
 // Node's filesystem error messages quote absolute paths, and refusals must not.
-function errorMessage(e: unknown): string {
+export function errorMessage(e: unknown): string {
   return errno(e) ?? (e instanceof Error ? e.message : String(e));
 }
