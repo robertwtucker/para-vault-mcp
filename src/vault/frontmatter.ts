@@ -47,14 +47,33 @@ function extractRawFrontmatter(raw: string): string {
   return m ? m[1]! : "";
 }
 
-export function noteBodyStart(raw: string): number {
+export interface NoteParts {
+  /** The text between the delimiter lines, or undefined when no block is closed. */
+  block: string | undefined;
+  bodyStart: number;
+  /** Text that shares a line with the dashes, so it is in neither the block nor the body. */
+  delimiterText: string[];
+}
+
+const LANGUAGE_MARKER = /^(?:ya?ml|json)$/i;
+
+export function splitNote(raw: string): NoteParts {
   const bom = raw.startsWith("\uFEFF") ? 1 : 0;
   const rest = raw.slice(bom);
-  if (!rest.startsWith("---") || rest.charAt(3) === "-") return bom;
+  if (!rest.startsWith("---") || rest.charAt(3) === "-") return { block: undefined, bodyStart: bom, delimiterText: [] };
   const closeAt = rest.indexOf("\n---", 3);
-  if (closeAt === -1) return bom;
+  if (closeAt === -1) return { block: undefined, bodyStart: bom, delimiterText: [] };
   const afterCloseMarker = closeAt + 1 + 3;
   const closeBreak = rest.indexOf("\n", afterCloseMarker);
   const closeEnd = closeBreak === -1 ? rest.length : closeBreak + 1;
-  return bom + closeEnd;
+  const openBreak = rest.indexOf("\n");
+  const block = rest.slice(openBreak + 1, closeAt).replace(/\r$/, "");
+  const openText = rest.slice(3, openBreak).trim();
+  const closeText = rest.slice(closeAt + 1, closeEnd).replace(/^-+/, "").trim();
+  const delimiterText = [LANGUAGE_MARKER.test(openText) ? "" : openText, closeText].filter((text) => text !== "");
+  return { block, bodyStart: bom + closeEnd, delimiterText };
+}
+
+export function noteBodyStart(raw: string): number {
+  return splitNote(raw).bodyStart;
 }

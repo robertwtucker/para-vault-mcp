@@ -143,6 +143,157 @@ describe("read_note over tools/call", () => {
     await close();
   });
 
+  describe("a note that opens with a --- rule", () => {
+    const rel = "1-Projects/Example Project/Notes.md";
+    const notKeys = expect.stringMatching(/not a set of YAML keys/);
+
+    async function read(content: string) {
+      vault = makeTmpVault();
+      mkdirSync(path.join(vault.path, path.dirname(rel)), { recursive: true });
+      writeFileSync(path.join(vault.path, rel), content);
+      const { request, close } = await connectClient(vault.path);
+      const res = await request("tools/call", { name: "read_note", arguments: { path: rel } });
+      const patch = await request("tools/call", {
+        name: "patch_note",
+        arguments: { path: rel, find: "Intro", replace: "Changed" },
+      });
+      await close();
+      expect(res.result?.isError, JSON.stringify(res.result)).toBeFalsy();
+      return {
+        receipt: READ_NOTE_OUTPUT_SCHEMA.parse(res.result?.structuredContent),
+        introIsInBody: patch.result?.isError !== true,
+      };
+    }
+
+    it.each([
+      {
+        name: "text between two rules",
+        content: "---\n\nIntro\n\n---\n\n## Log\n- a\n",
+        rawFrontmatter: "\nIntro\n",
+        body: "\n## Log\n- a\n",
+      },
+      {
+        name: "CRLF line endings",
+        content: "---\r\n\r\nIntro\r\n\r\n---\r\n\r\n## Log\r\n- a\r\n",
+        rawFrontmatter: "\r\nIntro\r\n",
+        body: "\r\n## Log\r\n- a\r\n",
+      },
+      {
+        name: "a BOM",
+        content: "\uFEFF---\n\nIntro\n\n---\n\n## Log\n",
+        rawFrontmatter: "\nIntro\n",
+        body: "\n## Log\n",
+      },
+      {
+        name: "trailing spaces after the rules",
+        content: "---  \n\nIntro\n\n---  \n\n## Log\n",
+        rawFrontmatter: "\nIntro\n",
+        body: "\n## Log\n",
+      },
+      {
+        name: "a longer second rule",
+        content: "---\n\nIntro\n\n-----\n\n## Log\n",
+        rawFrontmatter: "\nIntro\n",
+        body: "\n## Log\n",
+      },
+      {
+        name: "a list between the rules",
+        content: "---\n- Intro\n- b\n---\n## Log\n",
+        rawFrontmatter: "- Intro\n- b",
+        body: "## Log\n",
+      },
+      {
+        name: "a third rule",
+        content: "---\nIntro\n---\nText\n\n---\n\nEnd\n",
+        rawFrontmatter: "Intro",
+        body: "Text\n\n---\n\nEnd\n",
+      },
+    ])("returns all its text and version: $name", async ({ content, rawFrontmatter, body }) => {
+      const { receipt, introIsInBody } = await read(content);
+      expect(receipt).toEqual({
+        ok: true,
+        path: rel,
+        frontmatter: {},
+        rawFrontmatter,
+        body,
+        version: versionOf(content),
+        frontmatterError: notKeys,
+      });
+      expect(introIsInBody).toBe(false);
+    });
+
+    it.each([
+      { name: "text", content: "---\n\nIntro\n" },
+      { name: "a key", content: "---\nstatus: Intro\n" },
+    ])("returns the whole note as body when no second --- closes the block: $name", async ({ content }) => {
+      const { receipt, introIsInBody } = await read(content);
+      expect(receipt).toEqual({
+        ok: true,
+        path: rel,
+        frontmatter: {},
+        rawFrontmatter: "",
+        body: content,
+        version: versionOf(content),
+      });
+      expect(introIsInBody).toBe(true);
+    });
+
+    it.each([
+      {
+        name: "after the closing dashes, with keys",
+        content: "---\nstatus: Intro\n--- Example Person\nBody\n",
+        frontmatter: { status: "Intro" },
+        text: '"Example Person"',
+        body: "Body\n",
+      },
+      {
+        name: "after the closing dashes, without keys",
+        content: "---\n\nIntro\n\nName | Value\n--- | ---\nA | 1\n",
+        frontmatter: {},
+        text: '"| ---"',
+        body: "A | 1\n",
+      },
+      {
+        name: "after the opening dashes",
+        content: "--- Example Person\n---\nBody\n",
+        frontmatter: {},
+        text: '"Example Person"',
+        body: "Body\n",
+      },
+    ])("reports text on a --- line in frontmatterError: $name", async ({ content, frontmatter, text, body }) => {
+      const { receipt } = await read(content);
+      expect(receipt).toMatchObject({ frontmatter, body, frontmatterError: expect.stringContaining(text) });
+    });
+
+    it("does not report the yaml language marker on the opening line", async () => {
+      const { receipt } = await read("---yaml\nstatus: active\n---\nBody\n");
+      expect(receipt).toMatchObject({ frontmatter: { status: "active" }, body: "Body\n" });
+      expect(receipt).not.toHaveProperty("frontmatterError");
+    });
+
+    it("treats a first line of more than three dashes as body", async () => {
+      const content = "-----\n\nIntro\n\n---\n\nBody\n";
+      const { receipt } = await read(content);
+      expect(receipt).toMatchObject({ frontmatter: {}, rawFrontmatter: "", body: content });
+      expect(receipt).not.toHaveProperty("frontmatterError");
+    });
+
+    it("still reports invalid YAML when no second --- closes the block", async () => {
+      const content = "---\nIntro: one: two\n";
+      const { receipt } = await read(content);
+      expect(receipt).toMatchObject({ body: content, frontmatterError: expect.stringMatching(/./) });
+    });
+
+    it("starts the body after the second rule when CRLF text between them is invalid YAML", async () => {
+      const { receipt } = await read("---\r\nIntro: one: two\r\n---\r\n## Log\r\n");
+      expect(receipt).toMatchObject({
+        rawFrontmatter: "Intro: one: two",
+        body: "## Log\r\n",
+        frontmatterError: expect.stringMatching(/./),
+      });
+    });
+  });
+
   it("refuses paths outside the vault, traversal, reserved dirs, missing files, and non-Markdown files", async () => {
     vault = makeTmpVault();
     const outside = mkdtempSync(path.join(tmpdir(), "read-note-out-"));
