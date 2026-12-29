@@ -215,6 +215,20 @@ describe("atomicWrite", () => {
   });
 });
 
+describe("atomicWrite cleanup", () => {
+  it("removes the temp file it created when the rename fails", async () => {
+    const parent = mkdtempSync(path.join(tmpdir(), "note-rename-"));
+    try {
+      const target = path.join(parent, "taken.md");
+      mkdirSync(target);
+      await expect(atomicWrite(target, "new\n")).rejects.toThrow();
+      expect(readdirSync(parent)).toEqual(["taken.md"]);
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("writeNote expected_version", () => {
   let vault: string;
   const rel = "note.md";
