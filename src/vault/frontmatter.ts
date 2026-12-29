@@ -50,9 +50,9 @@ function extractRawFrontmatter(raw: string): string {
 export function noteBodyStart(raw: string): number {
   const bom = raw.startsWith("\uFEFF") ? 1 : 0;
   const rest = raw.slice(bom);
-  if (!rest.startsWith("---") || rest.charAt(3) === "-") return 0;
+  if (!rest.startsWith("---") || rest.charAt(3) === "-") return bom;
   const closeAt = rest.indexOf("\n---", 3);
-  if (closeAt === -1) return 0;
+  if (closeAt === -1) return bom;
   const afterCloseMarker = closeAt + 1 + 3;
   const closeBreak = rest.indexOf("\n", afterCloseMarker);
   const closeEnd = closeBreak === -1 ? rest.length : closeBreak + 1;

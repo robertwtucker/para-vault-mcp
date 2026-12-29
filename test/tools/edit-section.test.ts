@@ -206,11 +206,15 @@ describe("edit_section over tools/call", () => {
       },
     });
     expect(dup.result?.isError).toBe(true);
-    expect(receiptOf(dup)).toMatchObject({
+    const dupReceipt = receiptOf(dup);
+    expect(dupReceipt).toMatchObject({
       ok: false,
       reason: "duplicate_heading",
       matchCount: 2,
     });
+    if (dupReceipt.ok) return;
+    expect(dupReceipt.message).toMatch(/1/);
+    expect(dupReceipt.message).toMatch(/4/);
     expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe(duplicates);
 
     const fenced = "```\n## Log\n```\n";
@@ -238,7 +242,7 @@ describe("edit_section over tools/call", () => {
     });
     expect(receiptOf(unclosedMiss)).toMatchObject({ ok: false, reason: "heading_not_found" });
 
-    const frontmatter = "---\nheading: ## Log\n---\n## Tasks\n- a\n";
+    const frontmatter = "---\n## Log\ntitle: x\n---\n## Tasks\n- a\n";
     writeFileSync(path.join(vault.path, rel), frontmatter);
     const yamlMiss = await request("tools/call", {
       name: "edit_section",
@@ -246,6 +250,21 @@ describe("edit_section over tools/call", () => {
     });
     expect(receiptOf(yamlMiss)).toMatchObject({ ok: false, reason: "heading_not_found" });
     expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe(frontmatter);
+
+    const bom = "\uFEFF## Log\n- started\n";
+    writeFileSync(path.join(vault.path, rel), bom);
+    const bomEdit = await request("tools/call", {
+      name: "edit_section",
+      arguments: {
+        path: rel,
+        heading: "## Log",
+        mode: "append",
+        content: "- next",
+        create_if_missing: true,
+      },
+    });
+    expect(receiptOf(bomEdit).ok).toBe(true);
+    expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe("\uFEFF## Log\n- started\n- next\n");
     await close();
   });
 
