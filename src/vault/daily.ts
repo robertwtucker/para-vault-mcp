@@ -129,7 +129,7 @@ function errorEnvelope(e: unknown): BodyEnvelope {
     content: "",
     truncated: false,
     totalBytes: 0,
-    error: e instanceof Error ? e.message : String(e),
+    error: errorMessage(e),
   };
 }
 

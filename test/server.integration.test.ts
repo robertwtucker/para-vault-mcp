@@ -381,6 +381,29 @@ describe("daily_review_status read failures over tools/call", () => {
     expect(status.dailyNoteBody).toEqual({ content: "", truncated: false, totalBytes: 0, error: message });
     await close();
   });
+
+  it("reports an unreadable previous daily note without an absolute path", async () => {
+    vault = makeTmpVault();
+    const note = path.join(vault.path, DEFAULT_CONFIG.dailyNotesFolder, "2020-01-01.md");
+    mkdirSync(path.dirname(note), { recursive: true });
+    writeFileSync(note, "# Earlier\n");
+    chmodSync(note, 0o000);
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    const res = await request("tools/call", {
+      name: "daily_review_status",
+      arguments: { include_previous_body: true },
+    });
+    expect(JSON.stringify(res)).not.toContain(vault.path);
+    const status = JSON.parse(res.result?.content[0].text);
+    expect(status.previousDailyNotePath).toBe("0-Inbox/Daily/2020-01-01.md");
+    expect(status.previousDailyNoteBody).toEqual({
+      content: "",
+      truncated: false,
+      totalBytes: 0,
+      error: "EACCES",
+    });
+    await close();
+  });
 });
 
 describe("MCP server with the bundled skills attached", () => {
