@@ -588,7 +588,7 @@
           },
           "content": {
             "type": "string",
-            "description": "Markdown to insert or substitute in the section."
+            "description": "Markdown to insert or substitute in the section. `append` puts it on the line right after the section's last text, so plain text joins a paragraph or list item right before it. To keep them apart, start `content` with a blank line (a leading line break)."
           },
           "level": {
             "description": "Heading level 1-6. Defaults to 2 for a bare title. Must match ATX marks when both are given.",
