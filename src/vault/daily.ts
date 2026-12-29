@@ -161,18 +161,32 @@ export function dailyNoteTitle(date: Date, config: VaultConfig): string {
   return path.posix.basename(`${format(date, config.dailyNoteFormat)}.md`, ".md");
 }
 
-export async function ensureDailyNote(vaultPath: string, date: Date, config: VaultConfig): Promise<string> {
+export interface EnsureDailyNoteResult {
+  path: string;
+  created: boolean;
+}
+
+export interface SectionWriteResult {
+  path: string;
+  createdDailyNote: boolean;
+}
+
+export async function ensureDailyNote(
+  vaultPath: string,
+  date: Date,
+  config: VaultConfig,
+): Promise<EnsureDailyNoteResult> {
   const file = dailyNotePath(vaultPath, date, config);
   try {
     await stat(file);
-    return file;
+    return { path: file, created: false };
   } catch {
     // does not exist
   }
   await mkdir(path.dirname(file), { recursive: true });
   const content = await renderTemplate(vaultPath, date, config);
   await atomicWrite(file, content);
-  return file;
+  return { path: file, created: true };
 }
 
 /**
@@ -239,13 +253,14 @@ export async function appendToSection(
   section: string,
   line: string,
   config: VaultConfig,
-): Promise<void> {
+): Promise<SectionWriteResult> {
   const file = dailyNotePath(vaultPath, date, config);
-  await withFileLock(file, async () => {
-    await ensureDailyNote(vaultPath, date, config);
+  return withFileLock(file, async () => {
+    const ensured = await ensureDailyNote(vaultPath, date, config);
     const content = await readFile(file, "utf8");
     const updated = upsertSectionAppend(content, section, line);
     await atomicWrite(file, updated);
+    return { path: file, createdDailyNote: ensured.created };
   });
 }
 
@@ -273,13 +288,14 @@ export async function prependToSectionList(
   section: string,
   line: string,
   config: VaultConfig,
-): Promise<void> {
+): Promise<SectionWriteResult> {
   const file = dailyNotePath(vaultPath, date, config);
-  await withFileLock(file, async () => {
-    await ensureDailyNote(vaultPath, date, config);
+  return withFileLock(file, async () => {
+    const ensured = await ensureDailyNote(vaultPath, date, config);
     const content = await readFile(file, "utf8");
     const updated = upsertSectionListPrepend(content, section, line);
     await atomicWrite(file, updated);
+    return { path: file, createdDailyNote: ensured.created };
   });
 }
 
@@ -507,7 +523,7 @@ async function listInboxItems(vaultPath: string, config: VaultConfig): Promise<I
   }));
 }
 
-function toVaultRelative(vaultPath: string, absPath: string): string {
+export function toVaultRelative(vaultPath: string, absPath: string): string {
   return path.relative(vaultPath, absPath).split(path.sep).join("/");
 }
 

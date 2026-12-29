@@ -33,7 +33,7 @@ describe("ensureDailyNote", () => {
 
   it("creates the file from Templates/Daily Note.md when missing, expanding date tokens", async () => {
     const date = new Date("2026-05-10T12:00:00Z");
-    const file = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
+    const { path: file } = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
     expect(existsSync(file)).toBe(true);
     const content = readFileSync(file, "utf8");
     expect(content).toContain("# 2026-05-10 — Sunday");
@@ -43,7 +43,7 @@ describe("ensureDailyNote", () => {
 
   it("does not overwrite an existing daily note", async () => {
     const date = new Date("2026-05-10T12:00:00Z");
-    const file = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
+    const { path: file } = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
     writeFileSync(file, "EXISTING CONTENT");
     await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
     expect(readFileSync(file, "utf8")).toBe("EXISTING CONTENT");
@@ -53,7 +53,7 @@ describe("ensureDailyNote", () => {
     const tplPath = path.join(vault.path, "Templates/Daily Note.md");
     rmSync(tplPath);
     const date = new Date("2026-05-10T12:00:00Z");
-    const file = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
+    const { path: file } = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
     const content = readFileSync(file, "utf8");
     expect(content).toMatch(/^---/);
     expect(content).toContain("type: daily");
@@ -63,7 +63,7 @@ describe("ensureDailyNote", () => {
   it("creates a minimal note when dailyNoteTemplate is empty", async () => {
     const date = new Date(2026, 4, 10);
     const config = { ...DEFAULT_CONFIG, dailyNoteTemplate: "" };
-    const file = await ensureDailyNote(vault.path, date, config);
+    const { path: file } = await ensureDailyNote(vault.path, date, config);
     const content = readFileSync(file, "utf8");
     expect(content).toContain("## Captures");
     expect(content).not.toContain("Morning Intention");
@@ -75,7 +75,7 @@ describe("ensureDailyNote", () => {
       "# {{title}}\n{{date}} {{time:HH:mm}}\n## Captures\n## Work Log\n## End-of-Day Check\n",
     );
     const date = new Date(2026, 4, 10, 15, 30, 0);
-    const file = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
+    const { path: file } = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
     const content = readFileSync(file, "utf8");
     expect(content).toContain("# 2026-05-10");
     expect(content).toContain("2026-05-10 15:30");
@@ -88,9 +88,17 @@ describe("ensureDailyNote", () => {
       dailyNotesFolder: "Journal",
       dailyNoteFormat: "yyyy/MM/dd",
     };
-    const file = await ensureDailyNote(vault.path, date, config);
+    const { path: file } = await ensureDailyNote(vault.path, date, config);
     expect(file).toBe(path.join(vault.path, "Journal/2026/05/10.md"));
     expect(existsSync(file)).toBe(true);
+  });
+
+  it("reports created true on the first call and false when the note already exists", async () => {
+    const date = new Date("2026-05-10T12:00:00Z");
+    const first = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
+    expect(first).toEqual({ path: dailyNotePath(vault.path, date, DEFAULT_CONFIG), created: true });
+    const second = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
+    expect(second).toEqual({ path: dailyNotePath(vault.path, date, DEFAULT_CONFIG), created: false });
   });
 });
 
@@ -111,6 +119,20 @@ describe("appendToSection", () => {
     expect(captures).toContain("First capture");
     expect(captures).toContain("Second capture");
     expect(content.indexOf("First capture")).toBeLessThan(content.indexOf("Second capture"));
+  });
+
+  it("reports the absolute path and whether this call created today's note", async () => {
+    const date = new Date("2026-05-10T12:00:00Z");
+    const first = await appendToSection(vault.path, date, "Work Log", "- first", DEFAULT_CONFIG);
+    expect(first).toEqual({
+      path: dailyNotePath(vault.path, date, DEFAULT_CONFIG),
+      createdDailyNote: true,
+    });
+    const second = await appendToSection(vault.path, date, "Work Log", "- second", DEFAULT_CONFIG);
+    expect(second).toEqual({
+      path: dailyNotePath(vault.path, date, DEFAULT_CONFIG),
+      createdDailyNote: false,
+    });
   });
 
   it("creates the section if it does not exist", async () => {
@@ -254,7 +276,7 @@ describe("inboxStatus", () => {
 
   it("returns dailyNoteBody when includeBody=true and the note exists", async () => {
     const date = new Date("2026-05-10T12:00:00Z");
-    const file = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
+    const { path: file } = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
     const on_disk = readFileSync(file, "utf8");
     const status = await inboxStatus(vault.path, date, DEFAULT_CONFIG, { includeBody: true });
     expect(status.dailyNoteBody).toBeDefined();
@@ -326,7 +348,7 @@ describe("inboxStatus", () => {
 
   it("freshness invariant: successive calls reflect on-disk mutations", async () => {
     const date = new Date("2026-05-10T12:00:00Z");
-    const file = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
+    const { path: file } = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
     const first = await inboxStatus(vault.path, date, DEFAULT_CONFIG, { includeBody: true });
     writeFileSync(file, "MUTATED CONTENT");
     const second = await inboxStatus(vault.path, date, DEFAULT_CONFIG, { includeBody: true });
@@ -395,7 +417,7 @@ describe("prependToSectionList", () => {
 
   it("inserts above the first subsection when subsections exist", async () => {
     const date = new Date("2026-05-10T12:00:00Z");
-    const file = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
+    const { path: file } = await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
     const initial = readFileSync(file, "utf8").replace(
       "## Captures",
       "## Captures\n- existing bullet\n\n### Sub\n- sub item\n",
@@ -429,6 +451,26 @@ describe("prependToSectionList", () => {
     const workIdx = content.indexOf("## Work Log");
     const captures = content.slice(capIdx, workIdx);
     expect(captures).toContain("- newest");
+  });
+
+  it("reports the absolute path and whether this call created today's note", async () => {
+    const date = new Date("2026-05-10T12:00:00Z");
+    const first = await prependToSectionList(vault.path, date, "Captures", "- first", DEFAULT_CONFIG);
+    expect(first).toEqual({
+      path: dailyNotePath(vault.path, date, DEFAULT_CONFIG),
+      createdDailyNote: true,
+    });
+    const second = await prependToSectionList(vault.path, date, "Captures", "- second", DEFAULT_CONFIG);
+    expect(second.createdDailyNote).toBe(false);
+  });
+
+  it("lets only one concurrent first write claim createdDailyNote", async () => {
+    const date = new Date("2026-05-10T12:00:00Z");
+    const [a, b] = await Promise.all([
+      prependToSectionList(vault.path, date, "Captures", "- a", DEFAULT_CONFIG),
+      prependToSectionList(vault.path, date, "Captures", "- b", DEFAULT_CONFIG),
+    ]);
+    expect([a.createdDailyNote, b.createdDailyNote].filter(Boolean)).toHaveLength(1);
   });
 });
 
