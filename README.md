@@ -8,7 +8,7 @@ Section names and PARA folder paths are configurable via `_system/PARA-conventio
 
 ## Status
 
-Seven tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. See the [CHANGELOG](CHANGELOG.md) for what shipped in the current release, and [GitHub Issues](https://github.com/robertwtucker/para-vault-mcp/issues) for the roadmap.
+Eight tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. See the [CHANGELOG](CHANGELOG.md) for what shipped in the current release, and [GitHub Issues](https://github.com/robertwtucker/para-vault-mcp/issues) for the roadmap.
 
 ## Tools
 
@@ -21,6 +21,7 @@ Seven tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. 
 | `daily_review_status` | Report the state of today's daily-review surface: today's note existence, inbox items and count, the prior daily note's path for reconciliation, and `## End-of-Day Check` checkboxes. A present-but-unreadable daily note reports `dailyNoteExists: true` plus `dailyNoteError` rather than reporting as missing. Opt in to `include_body: true` and/or `include_previous_body: true` to receive the on-disk daily-note body inline (fresh read, no caching, 128 KB cap with explicit truncation reporting). Opt in to `include_conventions_body: true` to also receive `conventionsBody` (`{content, truncated, totalBytes, error?}`): the body of `_system/PARA-conventions.md` with frontmatter stripped, read at call time under the same cap. Omitted when the file is absent; `error` is set when it is unreadable or its frontmatter no longer parses. |
 | `read_note`           | Read a vault-relative Markdown note. Returns `ok`, `path`, parsed `frontmatter`, `rawFrontmatter`, `body`, and `version` (`sha256:<hex>` of the raw bytes) as `structuredContent` and as JSON text. Invalid YAML is still a successful read and sets `frontmatterError`. Paths outside the vault, `..`, `.obsidian/`, `.git/`, missing files, directories, and non-`.md` files are refused with `isError: true`. |
 | `update_frontmatter`  | Set or delete YAML frontmatter keys on an existing Markdown note. Returns `ok`, `path`, `changedKeys`, and the new `version` as `structuredContent` and as JSON text. Untouched keys, comments, quoting, and the body stay byte-identical. Optional `expected_version` refuses the write if the file changed. Out-of-scope paths, missing notes, invalid YAML, and a stale version are refused with `isError: true`. Does not create notes. |
+| `edit_section`        | Append, prepend, or replace Markdown under a heading in an existing note. Returns `ok`, `path`, `heading`, `mode`, and the new `version` as `structuredContent` and as JSON text. Matches ATX headings exactly, skips fenced code, and refuses duplicate headings. Optional `create_if_missing` adds a missing heading at the end. Optional `expected_version` refuses the write if the file changed. Out-of-scope paths, missing notes, a missing heading, and a stale version are refused with `isError: true`. Does not create notes. |
 
 `capture` and `log_work` auto-prefix the standard markdown list bullet (`- `) and are idempotent against double-prefixing.
 
@@ -36,7 +37,7 @@ claude mcp add para-vault \
   -- npx -y @robertwtucker/para-vault-mcp@latest
 ```
 
-Restart Claude Code, then run `/mcp` — you should see `para-vault` listed with all seven tools.
+Restart Claude Code, then run `/mcp` — you should see `para-vault` listed with all eight tools.
 
 ### Claude Desktop
 
