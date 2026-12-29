@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 import { z } from "zod";
-import { parseFrontmatter } from "../vault/frontmatter.js";
+import { parseFrontmatter, splitNote } from "../vault/frontmatter.js";
 import { readNote } from "../vault/note-io.js";
 import type { VaultConfig } from "../vault/config.js";
 import {
@@ -21,6 +21,9 @@ export const readNoteInputSchema = {
       "Vault-relative path to a Markdown note, for example `1-Projects/Example Project/_project.md`.",
     ),
 };
+
+const NOT_KEYS_MESSAGE =
+  "The text between the opening and closing --- lines is not a set of YAML keys. It is returned unchanged in rawFrontmatter.";
 
 const inputObjectSchema = z.object(readNoteInputSchema);
 
@@ -47,18 +50,31 @@ export const readNoteTool = {
     }
 
     const parsed = parseFrontmatter(read.text);
+    const { block, bodyStart, delimiterText } = splitNote(read.text);
+    const hasKeys = isKeyedObject(parsed.data);
+    const problems = [
+      parsed.error ?? (block !== undefined && !hasKeys ? NOT_KEYS_MESSAGE : undefined),
+      ...delimiterText.map(
+        (text) => `A --- line also has text, which is not in rawFrontmatter or body: "${text}".`,
+      ),
+    ].filter((problem) => problem !== undefined);
     const receipt: ReadNoteSuccess = {
       ok: true,
       path: read.path,
-      frontmatter: jsonFrontmatter(parsed.data),
-      rawFrontmatter: parsed.rawFrontmatter,
-      body: parsed.body,
+      frontmatter: block !== undefined && hasKeys ? jsonFrontmatter(parsed.data) : {},
+      rawFrontmatter: block ?? "",
+      body: read.text.slice(bodyStart),
       version: read.version,
-      ...(parsed.error !== undefined ? { frontmatterError: parsed.error } : {}),
+      ...(problems.length > 0 ? { frontmatterError: problems.join("\n") } : {}),
     };
     return receiptResult(receipt);
   },
 };
+
+// YAML between two --- rules can parse to a string, number, or list.
+function isKeyedObject(data: unknown): boolean {
+  return typeof data === "object" && data !== null && !Array.isArray(data);
+}
 
 function jsonFrontmatter(data: Record<string, unknown>): Record<string, unknown> {
   return JSON.parse(JSON.stringify(data)) as Record<string, unknown>;
