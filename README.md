@@ -8,7 +8,7 @@ Section names and PARA folder paths are configurable via `_system/PARA-conventio
 
 ## Status
 
-Eight tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. See the [CHANGELOG](CHANGELOG.md) for what shipped in the current release, and [GitHub Issues](https://github.com/robertwtucker/para-vault-mcp/issues) for the roadmap.
+Nine tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. See the [CHANGELOG](CHANGELOG.md) for what shipped in the current release, and [GitHub Issues](https://github.com/robertwtucker/para-vault-mcp/issues) for the roadmap.
 
 ## Tools
 
@@ -22,6 +22,7 @@ Eight tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. 
 | `read_note`           | Read a vault-relative Markdown note. Returns `ok`, `path`, parsed `frontmatter`, `rawFrontmatter`, `body`, and `version` (`sha256:<hex>` of the raw bytes) as `structuredContent` and as JSON text. Invalid YAML is still a successful read and sets `frontmatterError`. Paths outside the vault, `..`, `.obsidian/`, `.git/`, missing files, directories, and non-`.md` files are refused with `isError: true`. |
 | `update_frontmatter`  | Set or delete YAML frontmatter keys on an existing Markdown note. Returns `ok`, `path`, `changedKeys`, and the new `version` as `structuredContent` and as JSON text. Untouched keys, comments, quoting, and the body stay byte-identical. Optional `expected_version` refuses the write if the file changed. Out-of-scope paths, missing notes, invalid YAML, and a stale version are refused with `isError: true`. Does not create notes. |
 | `edit_section`        | Append, prepend, or replace Markdown under a heading in an existing note. Returns `ok`, `path`, `heading`, `mode`, and the new `version` as `structuredContent` and as JSON text. Matches ATX headings exactly, skips fenced code, and refuses duplicate headings. Optional `create_if_missing` adds a missing heading at the end. Optional `expected_version` refuses the write if the file changed. Out-of-scope paths, missing notes, a missing heading, and a stale version are refused with `isError: true`. Does not create notes. |
+| `patch_note`          | Replace one exact piece of text in the body of an existing note. Returns `ok`, `path`, and the new `version` as `structuredContent` and as JSON text. `find` and `replace` are literal text, and an empty `replace` deletes the match. `find` must match exactly once in the body: zero or several matches are refused with `matchCount`. Frontmatter is never patched: a match found only there, or spanning into the body, is refused and points to `update_frontmatter`. Everything outside the match stays byte-identical. Optional `expected_version` refuses the write if the file changed. Out-of-scope paths, missing notes, and a stale version are refused with `isError: true`. Does not create notes. |
 
 `capture` and `log_work` auto-prefix the standard markdown list bullet (`- `) and are idempotent against double-prefixing.
 
@@ -37,7 +38,7 @@ claude mcp add para-vault \
   -- npx -y @robertwtucker/para-vault-mcp@latest
 ```
 
-Restart Claude Code, then run `/mcp` — you should see `para-vault` listed with all eight tools.
+Restart Claude Code, then run `/mcp` — you should see `para-vault` listed with all nine tools.
 
 ### Claude Desktop
 
