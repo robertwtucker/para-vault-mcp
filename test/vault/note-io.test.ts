@@ -257,6 +257,26 @@ describe("writeNote expected_version", () => {
     expect(existsSync(path.join(vault, "missing.md"))).toBe(false);
   });
 
+  it("names the error code but no absolute path when the write or the vault root fails", async () => {
+    chmodSync(vault, 0o555);
+    try {
+      const result = await writeNote(vault, rel, undefined, () => "beta\n");
+      expect(result).toMatchObject({ ok: false, reason: "write_failed", path: rel });
+      if (result.ok) return;
+      expect(result.message).toContain("EACCES");
+      expect(result.message).not.toContain(vault);
+    } finally {
+      chmodSync(vault, 0o755);
+    }
+
+    const goneVault = path.join(vault, "gone");
+    const result = await writeNote(goneVault, rel, undefined, () => "beta\n");
+    expect(result).toMatchObject({ ok: false, reason: "unreadable" });
+    if (result.ok) return;
+    expect(result.message).toContain("ENOENT");
+    expect(result.message).not.toContain(vault);
+  });
+
   it("does not rewrite the file when the edit returns the current bytes", async () => {
     const file = path.join(vault, rel);
     chmodSync(vault, 0o555);
