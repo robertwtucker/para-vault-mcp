@@ -189,7 +189,7 @@ describe("locateSection", () => {
 describe("applySectionEdit", () => {
   const note = ["## Tasks", "- a", "", "## Log", "- old", "", "## Next", "- n", ""].join("\n");
 
-  it("appends at the end of the section and leaves the rest unchanged", () => {
+  it("appends after the last non-blank line of the section and leaves the rest unchanged", () => {
     const edited = applySectionEdit(note, {
       heading: "## Log",
       mode: "append",
@@ -198,7 +198,7 @@ describe("applySectionEdit", () => {
     expect(edited.ok).toBe(true);
     if (!edited.ok) return;
     expect(edited.text).toBe(
-      ["## Tasks", "- a", "", "## Log", "- old", "", "- new", "## Next", "- n", ""].join("\n"),
+      ["## Tasks", "- a", "", "## Log", "- old", "- new", "", "## Next", "- n", ""].join("\n"),
     );
   });
 

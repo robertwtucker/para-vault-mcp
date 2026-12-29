@@ -25,7 +25,11 @@ export const editSectionInputSchema = {
     .string()
     .describe("ATX heading such as `## Log`, or a bare title such as `Log`."),
   mode: z.enum(["append", "prepend", "replace"]).describe("How to change the section body."),
-  content: z.string().describe("Markdown to insert or substitute in the section."),
+  content: z
+    .string()
+    .describe(
+      "Markdown to insert or substitute in the section. `append` puts it on the line right after the section's last text, so plain text joins a paragraph or list item right before it. To keep them apart, start `content` with a blank line (a leading line break).",
+    ),
   level: z
     .number()
     .int()

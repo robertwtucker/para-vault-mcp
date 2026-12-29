@@ -200,7 +200,18 @@ function editLocatedSection(
   if (mode === "prepend") {
     return spliceLines(raw, section.bodyStart, section.bodyStart, content, eol);
   }
-  return spliceLines(raw, section.bodyEnd, section.bodyEnd, content, eol);
+  const textEnd = sectionTextEnd(raw, section);
+  return spliceLines(raw, textEnd, textEnd, content, eol);
+}
+
+/** End of the section's last non-blank line, or of its heading when it has no text. */
+function sectionTextEnd(raw: string, section: LocatedSection): number {
+  let end = section.bodyStart;
+  for (const line of iterateLines(raw, section.bodyStart)) {
+    if (line.start >= section.bodyEnd) break;
+    if (/[^ \t]/.test(line.text)) end = line.end;
+  }
+  return end;
 }
 
 function appendMissingHeading(raw: string, spec: HeadingSpec, eol: string): string {

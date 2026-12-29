@@ -110,7 +110,7 @@ describe("edit_section over tools/call", () => {
     if (!appendReceipt.ok) return;
     expect(appendReceipt.version).toBe(versionOf(readFileSync(file)));
     expect(readFileSync(file, "utf8")).toBe(
-      MIDDLE.replace("- nest\n\n## Next", "- nest\n\n- appended\n## Next"),
+      MIDDLE.replace("- nest\n\n## Next", "- nest\n- appended\n\n## Next"),
     );
 
     writeFileSync(file, MIDDLE);
@@ -268,6 +268,89 @@ describe("edit_section over tools/call", () => {
         heading: "## Log",
         createdHeading: false,
       });
+    });
+  });
+
+  describe("where append puts the content", () => {
+    const NOTE = "1-Projects/Example Project/_project.md";
+    let file: string;
+    let client: Awaited<ReturnType<typeof connectClient>>;
+    beforeEach(async () => {
+      vault = makeTmpVault();
+      file = path.join(vault.path, NOTE);
+      mkdirSync(path.dirname(file), { recursive: true });
+      client = await connectClient(vault.path);
+    });
+    afterEach(() => client.close());
+
+    const editLog = async (note: string, content: string, args: Record<string, unknown> = {}) => {
+      writeFileSync(file, note);
+      const res = await client.request("tools/call", {
+        name: "edit_section",
+        arguments: { path: NOTE, heading: "Log", mode: "append", content, ...args },
+      });
+      expect(receiptOf(res).ok).toBe(true);
+      return readFileSync(file, "utf8");
+    };
+
+    it.each([
+      [
+        "one blank line before the next heading",
+        "## Log\n- one\n\n## Next\n",
+        "## Log\n- one\n- two\n\n## Next\n",
+      ],
+      ["several blank lines", "## Log\n- one\n\n\n\n## Next\n", "## Log\n- one\n- two\n\n\n\n## Next\n"],
+      [
+        "blank lines that hold spaces or tabs",
+        "## Log\n- one\n  \n\t\n## Next\n",
+        "## Log\n- one\n- two\n  \n\t\n## Next\n",
+      ],
+      ["no blank line", "## Log\n- one\n## Next\n", "## Log\n- one\n- two\n## Next\n"],
+      [
+        "blank lines between entries",
+        "## Log\n- zero\n\n- one\n\n## Next\n",
+        "## Log\n- zero\n\n- one\n- two\n\n## Next\n",
+      ],
+      ["no text, one blank line", "## Log\n\n## Next\n", "## Log\n- two\n\n## Next\n"],
+      ["no text, no blank line", "## Log\n## Next\n", "## Log\n- two\n## Next\n"],
+      [
+        "a subheading",
+        "## Log\n- one\n\n### Sub\n- sub\n\n## Next\n",
+        "## Log\n- one\n\n### Sub\n- sub\n- two\n\n## Next\n",
+      ],
+      [
+        "fenced code at its end",
+        "## Log\n```\n## Next\n\n```\n\n## Next\n",
+        "## Log\n```\n## Next\n\n```\n- two\n\n## Next\n",
+      ],
+      [
+        "a last line that holds only a no-break space",
+        "## Log\n- one\n\u00a0\n\n## Next\n",
+        "## Log\n- one\n\u00a0\n- two\n\n## Next\n",
+      ],
+      ["the last section", "## Log\n- one\n", "## Log\n- one\n- two\n"],
+      ["blank lines at the end of the note", "## Log\n- one\n\n\n", "## Log\n- one\n- two\n\n\n"],
+      ["no final line break", "## Log\n- one", "## Log\n- one\n- two"],
+      ["no text and no final line break", "# Day\n## Log", "# Day\n## Log\n- two"],
+    ])("appends after the last non-blank line: %s", async (_name, before, after) => {
+      expect(await editLog(before, "- two")).toBe(after);
+      expect(await editLog(before.replaceAll("\n", "\r\n"), "- two")).toBe(after.replaceAll("\n", "\r\n"));
+    });
+
+    it("joins a paragraph to the one before, unless the content starts with a blank line", async () => {
+      const note = "## Log\nFirst paragraph.\n\n## Next\n";
+      expect(await editLog(note, "Second paragraph.")).toBe(
+        "## Log\nFirst paragraph.\nSecond paragraph.\n\n## Next\n",
+      );
+      expect(await editLog(note, "\nSecond paragraph.")).toBe(
+        "## Log\nFirst paragraph.\n\nSecond paragraph.\n\n## Next\n",
+      );
+    });
+
+    it("leaves prepend and replace as they were", async () => {
+      const note = "## Log\n\n- one\n\n\n## Next\n";
+      expect(await editLog(note, "- two", { mode: "prepend" })).toBe("## Log\n- two\n\n- one\n\n\n## Next\n");
+      expect(await editLog(note, "- two", { mode: "replace" })).toBe("## Log\n- two\n## Next\n");
     });
   });
 
