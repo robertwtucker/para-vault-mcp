@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 import { z } from "zod";
-import { parseFrontmatter, splitNote } from "../vault/frontmatter.js";
+import { isKeyedObject, parseFrontmatter, splitNote } from "../vault/frontmatter.js";
 import { readNote } from "../vault/note-io.js";
 import type { VaultConfig } from "../vault/config.js";
 import {
@@ -70,11 +70,6 @@ export const readNoteTool = {
     return receiptResult(receipt);
   },
 };
-
-// YAML between two --- rules can parse to a string, number, or list.
-function isKeyedObject(data: unknown): boolean {
-  return typeof data === "object" && data !== null && !Array.isArray(data);
-}
 
 function jsonFrontmatter(data: Record<string, unknown>): Record<string, unknown> {
   return JSON.parse(JSON.stringify(data)) as Record<string, unknown>;

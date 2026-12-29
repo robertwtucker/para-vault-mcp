@@ -35,6 +35,11 @@ export function parseFrontmatter(raw: string): ParsedNote {
   }
 }
 
+// YAML between two --- rules can parse to a string, number, or list.
+export function isKeyedObject(data: unknown): boolean {
+  return typeof data === "object" && data !== null && !Array.isArray(data);
+}
+
 // This is how `rawFrontmatter` is computed: slicing the YAML block from the
 // raw input. gray-matter's own `matter` property carries the same block, but
 // before 3.1.0 a cache hit dropped it (`Object.assign({}, cached)` skips
