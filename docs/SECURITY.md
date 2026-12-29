@@ -23,7 +23,7 @@ Out of scope: attackers who already control the user's account or machine, and m
 
 **Atomic writes.** A write goes to a temp file in the same directory, then is renamed over the target, so readers and sync clients never see a partial file. On failure, the temp file is removed and the original is unchanged.
 
-**Optimistic version checks.** Atomic rename prevents torn files, not lost updates (#3). Reads return `version: "sha256:<hex>"` of the raw bytes. Write tools accept an optional `expected_version`; on a mismatch they refuse, leave the file unchanged, and report the current version, so a concurrent edit isn't silently overwritten.
+**Optimistic version checks.** Atomic rename prevents torn files, not lost updates (#3). Reads return `version: "sha256:<hex>"` of the raw bytes. Write tools accept an optional `expected_version`; on a mismatch they refuse, leave the file unchanged, and report the current version, so a concurrent edit isn't silently overwritten. A value that isn't `sha256:` plus 64 lowercase hex digits is refused before the note is read, without the current version.
 
 **Loopback-only HTTP by default.** stdio stays the default transport. HTTP mode binds plain HTTP to `127.0.0.1` unless another address is set explicitly. TLS belongs to a reverse proxy or tunnel in front of the server. HTTP mode validates `Origin` to reject DNS-rebinding requests.
 
