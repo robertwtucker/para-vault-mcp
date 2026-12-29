@@ -282,13 +282,13 @@ async function missingPathEscapes(
     try {
       const resolvedParent = await realpath(current);
       if (!isInside(vaultRoot, resolvedParent) && resolvedParent !== vaultRoot) {
-        return refusal("invalid_path", `Path resolves outside the vault: ${joined}`);
+        return refusal("invalid_path", "Path resolves outside the vault.");
       }
       return undefined;
     } catch {
       const parent = path.dirname(current);
       if (parent === current) {
-        return refusal("invalid_path", `Path resolves outside the vault: ${joined}`);
+        return refusal("invalid_path", "Path resolves outside the vault.");
       }
       current = parent;
     }
