@@ -124,18 +124,19 @@ export interface ToolReceiptResult<T extends object> {
   isError?: true;
 }
 
-export function receiptResult<T extends object>(structuredContent: T): ToolReceiptResult<T> {
-  return {
-    content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }],
-    structuredContent,
-  };
+export function receiptResult<T extends { ok: true }>(structuredContent: T): ToolReceiptResult<T> {
+  return toolResult(structuredContent);
 }
 
 export function refusalResult<Reason extends RefusalReason>(
   structuredContent: Refusal<Reason>,
 ): ToolReceiptResult<Refusal<Reason>> {
+  return { ...toolResult(structuredContent), isError: true };
+}
+
+function toolResult<T extends object>(structuredContent: T): ToolReceiptResult<T> {
   return {
-    ...receiptResult(structuredContent),
-    isError: true,
+    content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }],
+    structuredContent,
   };
 }

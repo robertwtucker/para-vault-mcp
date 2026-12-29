@@ -84,7 +84,7 @@ describe("receipt helpers", () => {
     expect(refusalSchema.safeParse({ ok: false, message: "io" }).success).toBe(false);
   });
 
-  // pnpm typecheck fails here if refusalResult starts to accept an unknown reason.
+  // pnpm typecheck fails here if either helper starts to accept an unknown reason.
   it("does not let server code send a reason outside the union", () => {
     // @ts-expect-error -- not in RefusalReason
     refusalResult({ ok: false, reason: "added_later", message: "new" });
@@ -92,5 +92,7 @@ describe("receipt helpers", () => {
     refusalResult({ ok: false, reason: "too_large" as string, message: "new" });
     // @ts-expect-error -- a refusal always has a reason
     refusalResult({ ok: false, message: "new" });
+    // @ts-expect-error -- refusals go through refusalResult, which checks the reason
+    receiptResult({ ok: false, reason: "added_later", message: "new" });
   });
 });
