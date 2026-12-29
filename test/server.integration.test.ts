@@ -284,6 +284,28 @@ describe("capture and log_work receipts over tools/call", () => {
     }
   });
 
+  it("refuses a log_work without an absolute path when the daily note cannot be created", async () => {
+    vault = makeTmpVault();
+    const inbox = path.join(vault.path, DEFAULT_CONFIG.inboxFolder);
+    mkdirSync(inbox);
+    chmodSync(inbox, 0o555);
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    try {
+      const res = await request("tools/call", { name: "log_work", arguments: { content: "blocked" } });
+      expect(res.result?.isError).toBe(true);
+      expect(JSON.stringify(res)).not.toContain(vault.path);
+      expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent)).toEqual({
+        ok: false,
+        reason: "write_failed",
+        message: "Write failed: EACCES",
+        path: relativeDailyPath(vault.path),
+      });
+    } finally {
+      chmodSync(inbox, 0o755);
+      await close();
+    }
+  });
+
   it("refuses a log_work without an absolute path and keeps an existing note when its write fails", async () => {
     vault = makeTmpVault();
     const note = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
