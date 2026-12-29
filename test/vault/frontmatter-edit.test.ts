@@ -15,7 +15,7 @@ const RICH = [
   "notes: |",
   "  line one",
   "  line two",
-  'area: "[[Family & Homestead]]"',
+  'area: "[[Health & Fitness]]"',
   "next-action: Write the failing test",
   "---",
   "",
@@ -48,7 +48,7 @@ describe("editFrontmatter", () => {
         "notes: |",
         "  line one",
         "  line two",
-        'area: "[[Family & Homestead]]"',
+        'area: "[[Health & Fitness]]"',
         'updated: "2026-12-28"',
         "---",
         "",
@@ -62,7 +62,7 @@ describe("editFrontmatter", () => {
     expect(parsed.data.status).toBe("waiting");
     expect(parsed.data.updated).toBe("2026-12-28");
     expect(parsed.data).not.toHaveProperty("next-action");
-    expect(parsed.data.area).toBe("[[Family & Homestead]]");
+    expect(parsed.data.area).toBe("[[Health & Fitness]]");
   });
 
   it("preserves CRLF line endings on untouched lines and on newly appended keys", () => {
