@@ -346,6 +346,10 @@ describe("expected_version over tools/call", () => {
     "a hash that is too long": `sha256:${HEX}0`,
     "a hash with a trailing newline": `sha256:${HEX}\n`,
     "a hash with a leading space": ` sha256:${HEX}`,
+    "an uppercase prefix": `SHA256:${HEX}`,
+    "another algorithm": `sha512:${HEX}`,
+    "letters that are not hex": `sha256:${"g".repeat(64)}`,
+    "digits that are not ASCII": `sha256:${"\u0661".repeat(64)}`,
   };
 
   let vault: { path: string; cleanup: () => void };
