@@ -20,6 +20,7 @@ import {
 import path from "node:path";
 
 export type NoteIoReason =
+  | "invalid_input"
   | "invalid_path"
   | "not_found"
   | "unreadable"
@@ -57,6 +58,8 @@ export interface NoteWrite {
 }
 
 const FORBIDDEN_SEGMENTS = new Set([".obsidian", ".git"]);
+
+const VERSION_FORMAT = /^sha256:[0-9a-f]{64}$/;
 
 const fileLocks = new Map<string, Promise<unknown>>();
 
@@ -230,6 +233,15 @@ export async function writeNote(
   expectedVersion: string | undefined,
   edit: (current: NoteRead) => string | Promise<string>,
 ): Promise<NoteWrite | NoteIoRefusal> {
+  // A version_conflict would tell the caller to retry with the current version,
+  // and so to overwrite an edit it never saw.
+  if (expectedVersion !== undefined && !VERSION_FORMAT.test(expectedVersion)) {
+    return refusal(
+      "invalid_input",
+      "expected_version must be `sha256:` followed by 64 lowercase hex digits, the format of the version that read_note returns.",
+    );
+  }
+
   const initial = await resolveNotePath(vaultPath, input);
   if (!initial.ok) return initial;
 

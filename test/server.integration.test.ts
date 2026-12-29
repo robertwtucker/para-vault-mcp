@@ -8,6 +8,7 @@ import { DEFAULT_CONFIG, type VaultConfig } from "../src/vault/config.js";
 import { WRITE_TOOL_OUTPUT_SCHEMA } from "../src/tools/receipt.js";
 import { dailyNotePath, toVaultRelative } from "../src/vault/daily.js";
 import { makeTmpVault } from "./helpers/tmp-vault.js";
+import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -319,6 +320,100 @@ describe("notes that are not valid UTF-8 over tools/call", () => {
       expect(readFileSync(file, "utf8")).toBe(withReplacement((daily ? DAILY_EDITED : EDITED)[name]!));
     },
   );
+});
+
+describe("expected_version over tools/call", () => {
+  const NOTE = "1-Projects/Example Project/_project.md";
+  const TEXT = "---\nstatus: active\n---\n\nCaf\u00e9\n\n## Log\n- one\n";
+  const EDITS: Record<string, Record<string, unknown>> = {
+    update_frontmatter: { path: NOTE, set: { status: "waiting" } },
+    edit_section: { path: NOTE, heading: "Log", mode: "append", content: "- two" },
+    patch_note: { path: NOTE, find: "- one", replace: "- two" },
+  };
+  const EDITED: Record<string, string> = {
+    update_frontmatter: TEXT.replace("active", "waiting"),
+    edit_section: `${TEXT}- two\n`,
+    patch_note: TEXT.replace("- one", "- two"),
+  };
+  const TOOLS = Object.keys(EDITS);
+  const HEX = createHash("sha256").update(TEXT).digest("hex");
+  const MALFORMED: Record<string, string> = {
+    "an empty string": "",
+    "a hash without sha256:": HEX,
+    "an uppercase hash": `sha256:${HEX.toUpperCase()}`,
+    garbage: "garbage",
+    "a hash that is too short": `sha256:${HEX.slice(1)}`,
+    "a hash that is too long": `sha256:${HEX}0`,
+    "a hash with a trailing newline": `sha256:${HEX}\n`,
+    "a hash with a leading space": ` sha256:${HEX}`,
+  };
+
+  let vault: { path: string; cleanup: () => void };
+  let client: Awaited<ReturnType<typeof connectClient>>;
+  let file: string;
+  beforeEach(async () => {
+    vault = makeTmpVault();
+    file = path.join(vault.path, NOTE);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, TEXT);
+    client = await connectClient({ vaultPath: vault.path });
+  });
+  afterEach(async () => {
+    await client.close();
+    vault.cleanup();
+  });
+
+  const call = async (name: string, args: Record<string, unknown>) =>
+    (await client.request("tools/call", { name, arguments: { ...EDITS[name], ...args } })).result;
+
+  function expectMalformed(result: JsonRpcResult["result"]) {
+    expect(result?.isError).toBe(true);
+    expect(result?.structuredContent).toEqual({
+      ok: false,
+      reason: "invalid_input",
+      message:
+        "expected_version must be `sha256:` followed by 64 lowercase hex digits, the format of the version that read_note returns.",
+    });
+    expect(JSON.parse(result?.content[0].text)).toEqual(result?.structuredContent);
+  }
+
+  describe.each(TOOLS)("%s", (name) => {
+    it.each(Object.keys(MALFORMED))("refuses %s as invalid_input and leaves the note unchanged", async (label) => {
+      expectMalformed(await call(name, { expected_version: MALFORMED[label] }));
+      expect(readFileSync(file, "utf8")).toBe(TEXT);
+      expect(readdirSync(path.dirname(file))).toEqual([path.basename(file)]);
+    });
+
+    it("refuses a malformed version before it looks at the note", async () => {
+      expectMalformed(await call(name, { path: "1-Projects/Example Project/missing.md", expected_version: "garbage" }));
+      expectMalformed(await call(name, { path: "../outside.md", expected_version: "garbage" }));
+      const latin1 = Buffer.from(TEXT, "latin1");
+      writeFileSync(file, latin1);
+      expectMalformed(await call(name, { expected_version: "garbage" }));
+      expect(readFileSync(file).equals(latin1)).toBe(true);
+    });
+
+    it("refuses a well-formed version that does not match as version_conflict", async () => {
+      const result = await call(name, { expected_version: `sha256:${"0".repeat(64)}` });
+      expect(result?.isError).toBe(true);
+      expect(result?.structuredContent).toEqual({
+        ok: false,
+        reason: "version_conflict",
+        message: `Note changed since it was read. Current version is sha256:${HEX}. Re-read the note and retry with that version.`,
+        path: NOTE,
+        version: `sha256:${HEX}`,
+      });
+      expect(readFileSync(file, "utf8")).toBe(TEXT);
+    });
+
+    it.each([
+      ["the current version", { expected_version: `sha256:${HEX}` }],
+      ["no expected_version", {}],
+    ])("writes with %s", async (_label, args) => {
+      expect((await call(name, args))?.structuredContent?.ok).toBe(true);
+      expect(readFileSync(file, "utf8")).toBe(EDITED[name]);
+    });
+  });
 });
 
 describe("capture and log_work receipts over tools/call", () => {
