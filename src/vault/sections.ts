@@ -228,7 +228,10 @@ function normalizeInsertedBreaks(content: string, eol: string): string {
 }
 
 export function formatHeading(spec: HeadingSpec): string {
-  return `${"#".repeat(spec.level)} ${spec.title}`;
+  const heading = `${"#".repeat(spec.level)} ${spec.title}`;
+  // Without a closing mark of its own, a title that ends in ` #` would be read
+  // back without that #, and could then match another section.
+  return normalizeHeadingTitle(spec.title) === spec.title ? heading : `${heading} #`;
 }
 
 function parseAtxLine(line: string): { level: number; title: string } | undefined {
