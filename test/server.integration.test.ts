@@ -358,6 +358,31 @@ describe("capture and log_work receipts over tools/call", () => {
   });
 });
 
+describe("daily_review_status read failures over tools/call", () => {
+  let vault: { path: string; cleanup: () => void } | undefined;
+  afterEach(() => vault?.cleanup());
+
+  it("reports an unreadable daily note without an absolute path", async () => {
+    vault = makeTmpVault();
+    const note = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+    mkdirSync(path.dirname(note), { recursive: true });
+    writeFileSync(note, "# Today\n");
+    chmodSync(note, 0o000);
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    const res = await request("tools/call", {
+      name: "daily_review_status",
+      arguments: { include_body: true },
+    });
+    expect(JSON.stringify(res)).not.toContain(vault.path);
+    const status = JSON.parse(res.result?.content[0].text);
+    const message = `Note is unreadable: 0-Inbox/Daily/${path.basename(note)} (EACCES)`;
+    expect(status.dailyNoteExists).toBe(true);
+    expect(status.dailyNoteError).toBe(message);
+    expect(status.dailyNoteBody).toEqual({ content: "", truncated: false, totalBytes: 0, error: message });
+    await close();
+  });
+});
+
 describe("MCP server with the bundled skills attached", () => {
   const SKILL_URI = "skill://daily-review/SKILL.md";
 

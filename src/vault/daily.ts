@@ -12,7 +12,7 @@ import {
   DEFAULT_PLACEHOLDER_TIME_FORMAT,
 } from "./daily-settings.js";
 import { translateMomentFormat } from "./moment-format.js";
-import { atomicWrite, withFileLock } from "./note-io.js";
+import { atomicWrite, errorMessage, withFileLock } from "./note-io.js";
 
 export const BODY_MAX_BYTES = 128 * 1024;
 
@@ -376,12 +376,15 @@ type DailyNoteRead =
  * IO failure was reported as an absent note — a record removing itself from
  * the view rather than raising its hand.
  */
-async function readDailyNote(file: string): Promise<DailyNoteRead> {
+async function readDailyNote(vaultPath: string, file: string): Promise<DailyNoteRead> {
   try {
     return { kind: "ok", content: await readFile(file, "utf8") };
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return { kind: "missing" };
-    return { kind: "error", message: e instanceof Error ? e.message : String(e) };
+    return {
+      kind: "error",
+      message: `Note is unreadable: ${toVaultRelative(vaultPath, file)} (${errorMessage(e)})`,
+    };
   }
 }
 
@@ -393,7 +396,7 @@ export async function inboxStatus(
 ): Promise<InboxStatus> {
   const file = dailyNotePath(vaultPath, date, config);
   const [read, inboxItems, previousDailyNotePath] = await Promise.all([
-    readDailyNote(file),
+    readDailyNote(vaultPath, file),
     listInboxItems(vaultPath, config),
     findPreviousDailyNote(vaultPath, date, config),
   ]);

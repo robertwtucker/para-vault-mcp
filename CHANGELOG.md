@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **`capture` and `log_work` no longer show the absolute vault path when a write fails.** The error quoted Node's filesystem message, which holds the full path. The call now returns a structured refusal with `isError: true`, `reason: "write_failed"`, the vault-relative `path` of the daily note, and the error code. Both tools' `outputSchema` lists the new reason (#148).
+- **`daily_review_status` no longer shows the absolute vault path when today's daily note cannot be read.** `dailyNoteError` and `dailyNoteBody.error` quoted Node's filesystem message, which holds the full path. They now give the vault-relative path and the error code, such as `Note is unreadable: 0-Inbox/Daily/2026-05-10.md (EACCES)` (#152).
 
 ## [0.8.0] - 2026-12-24
 
