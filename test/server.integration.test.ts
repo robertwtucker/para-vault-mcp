@@ -8,7 +8,7 @@ import { DEFAULT_CONFIG, type VaultConfig } from "../src/vault/config.js";
 import { WRITE_TOOL_OUTPUT_SCHEMA } from "../src/tools/receipt.js";
 import { dailyNotePath } from "../src/vault/daily.js";
 import { makeTmpVault } from "./helpers/tmp-vault.js";
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -568,6 +568,71 @@ describe("project tools over tools/call", () => {
     ]);
     await close();
   });
+
+  it.each([
+    ["find_project", {}],
+    ["next_action", {}],
+    ["next_action", { project: "Sample Active" }],
+  ])("%s %o fails without an absolute path when the projects folder is unreadable", async (name, args) => {
+    const folder = path.join(vault.path, "1-Projects");
+    chmodSync(folder, 0o000);
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    try {
+      const res = await request("tools/call", { name, arguments: args });
+      expect(JSON.stringify(res)).not.toContain(vault.path);
+      expect(res.result).toMatchObject({
+        isError: true,
+        content: [{ type: "text", text: "Projects folder is unreadable: 1-Projects (EACCES)" }],
+      });
+    } finally {
+      chmodSync(folder, 0o755);
+      await close();
+    }
+  });
+
+  it.each([
+    ["./Work//Projects/", "Work/Projects"],
+    ["OUTSIDE/1-Projects", "1-Projects"],
+    [".", "."],
+  ])("names the vault-relative folder when projects-folder is %s and unreadable", async (setting, folder) => {
+    const outside = path.join("../".repeat(20), vault.path);
+    const projectsFolder = setting.replace("OUTSIDE", outside);
+    const absolute = path.join(vault.path, folder);
+    mkdirSync(absolute, { recursive: true });
+    chmodSync(absolute, 0o000);
+    const { request, close } = await connectClient({
+      vaultPath: vault.path,
+      config: { ...DEFAULT_CONFIG, projectsFolder },
+    });
+    try {
+      for (const name of ["find_project", "next_action"]) {
+        const res = await request("tools/call", { name, arguments: {} });
+        expect(res.result).toMatchObject({
+          isError: true,
+          content: [{ type: "text", text: `Projects folder is unreadable: ${folder} (EACCES)` }],
+        });
+      }
+    } finally {
+      chmodSync(absolute, 0o755);
+      await close();
+    }
+  });
+
+  it.each(["find_project", "next_action"])(
+    "%s fails without an absolute path when the projects folder is a file",
+    async (name) => {
+      rmSync(path.join(vault.path, "1-Projects"), { recursive: true });
+      writeFileSync(path.join(vault.path, "1-Projects"), "");
+      const { request, close } = await connectClient({ vaultPath: vault.path });
+      const res = await request("tools/call", { name, arguments: {} });
+      expect(JSON.stringify(res)).not.toContain(vault.path);
+      expect(res.result).toMatchObject({
+        isError: true,
+        content: [{ type: "text", text: "Projects folder is unreadable: 1-Projects (ENOTDIR)" }],
+      });
+      await close();
+    },
+  );
 
   it("next_action reads a named project and lists every project", async () => {
     const { request, close } = await connectClient({ vaultPath: vault.path });

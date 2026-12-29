@@ -71,7 +71,7 @@ export async function findProjects(
   options: FindProjectsOptions = {},
 ): Promise<FindProjectsResult> {
   const projectsRoot = path.join(vaultPath, config.projectsFolder);
-  const dirs = await globby("*", { cwd: projectsRoot, onlyDirectories: true, dot: false });
+  const dirs = await listProjectFolders(vaultPath, projectsRoot);
   const now = options.now ?? new Date();
 
   const summaries = await Promise.all(
@@ -124,6 +124,18 @@ export async function findProjects(
     projects: options.limit !== undefined ? sorted.slice(0, options.limit) : sorted,
     parseFailures,
   };
+}
+
+async function listProjectFolders(vaultPath: string, projectsRoot: string): Promise<string[]> {
+  try {
+    return await globby("*", { cwd: projectsRoot, onlyDirectories: true, dot: false });
+  } catch (e) {
+    // When the folder is a file, globby throws an error with no code, and its
+    // message quotes the absolute path.
+    const code = (e as NodeJS.ErrnoException).code ?? "ENOTDIR";
+    const folder = toVaultRelative(vaultPath, projectsRoot) || ".";
+    throw new Error(`Projects folder is unreadable: ${folder} (${code})`, { cause: e });
+  }
 }
 
 function sortProjects(
