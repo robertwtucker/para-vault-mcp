@@ -204,6 +204,27 @@ describe("applySectionEdit", () => {
     );
   });
 
+  it("prepends and replaces the last section without touching earlier text", () => {
+    const last = ["## Tasks", "- a", "", "## Log", "- last", ""].join("\n");
+    const prepended = applySectionEdit(last, {
+      heading: "## Log",
+      mode: "prepend",
+      content: "- first",
+    });
+    expect(prepended.ok).toBe(true);
+    if (!prepended.ok) return;
+    expect(prepended.text).toBe(["## Tasks", "- a", "", "## Log", "- first", "- last", ""].join("\n"));
+
+    const replaced = applySectionEdit(last, {
+      heading: "## Log",
+      mode: "replace",
+      content: "- only",
+    });
+    expect(replaced.ok).toBe(true);
+    if (!replaced.ok) return;
+    expect(replaced.text).toBe(["## Tasks", "- a", "", "## Log", "- only", ""].join("\n"));
+  });
+
   it("keeps CRLF when inserting line breaks", () => {
     const raw = "## Log\r\n- old\r\n";
     const edited = applySectionEdit(raw, {
