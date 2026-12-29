@@ -12,7 +12,13 @@ import { dailyReviewStatusTool } from "./tools/daily-review-status.js";
 import { z } from "zod";
 import type { VaultConfig } from "./vault/config.js";
 
-type ToolHandler = (args: unknown) => Promise<{ content: { type: "text"; text: string }[] }>;
+type ToolResult = {
+  content: { type: "text"; text: string }[];
+  structuredContent?: Record<string, unknown>;
+  isError?: boolean;
+};
+
+type ToolHandler = (args: unknown) => Promise<ToolResult>;
 
 export interface BuiltServer {
   mcp: McpServer;
@@ -38,17 +44,43 @@ export function buildServer(
     { instructions: SERVER_INSTRUCTIONS, extensions: options?.skills ? [options.skills] : [] },
   );
 
-  const tools = [findProjectTool, nextActionTool, captureTool, logWorkTool, dailyReviewStatusTool] as const;
+  const tools = [findProjectTool, nextActionTool, captureTool, logWorkTool, dailyReviewStatusTool];
   const handlerMap = new Map<string, ToolHandler>();
 
   for (const tool of tools) {
-    const handler: ToolHandler = (args) => tool.handler(args as never, vaultPath, config);
+    const handler: ToolHandler = async (args) => tool.handler(args as never, vaultPath, config);
     handlerMap.set(tool.name, handler);
-    mcp.registerTool(
-      tool.name,
-      { description: tool.description, inputSchema: z.object(tool.inputSchema) },
-      async (args: unknown) => handler(args),
-    );
+    const registration: {
+      description: string;
+      inputSchema: z.ZodObject<z.ZodRawShape>;
+      outputSchema?: z.ZodType;
+      title?: string;
+      annotations?: {
+        title?: string;
+        readOnlyHint?: boolean;
+        destructiveHint?: boolean;
+        idempotentHint?: boolean;
+        openWorldHint?: boolean;
+      };
+    } = {
+      description: tool.description,
+      inputSchema: z.object(tool.inputSchema),
+    };
+    const extras = tool as {
+      outputSchema?: z.ZodType;
+      title?: string;
+      annotations?: {
+        title?: string;
+        readOnlyHint?: boolean;
+        destructiveHint?: boolean;
+        idempotentHint?: boolean;
+        openWorldHint?: boolean;
+      };
+    };
+    if (extras.outputSchema !== undefined) registration.outputSchema = extras.outputSchema;
+    if (extras.title !== undefined) registration.title = extras.title;
+    if (extras.annotations !== undefined) registration.annotations = extras.annotations;
+    mcp.registerTool(tool.name, registration, async (args: unknown) => handler(args));
   }
 
   return {
