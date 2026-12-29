@@ -549,6 +549,26 @@ describe("project tools over tools/call", () => {
     await close();
   });
 
+  it("find_project gives the error code, and no absolute path, for an unreadable _project.md", async () => {
+    chmodSync(writeProject("1-Projects/Locked Project", "---\nstatus: active\n---\n"), 0o000);
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    const res = await request("tools/call", { name: "find_project", arguments: {} });
+    expect(res.result?.isError).toBeFalsy();
+    expect(JSON.stringify(res)).not.toContain(vault.path);
+    const { projects, parseFailures } = JSON.parse(res.result?.content[0].text);
+    expect(projects.find((p: { name: string }) => p.name === "Locked Project")).toEqual({
+      name: "Locked Project",
+      path: "1-Projects/Locked Project",
+      hasProjectFile: true,
+      tags: [],
+      readError: "EACCES",
+    });
+    expect(parseFailures).toEqual([
+      { name: "Locked Project", path: "1-Projects/Locked Project", error: "EACCES" },
+    ]);
+    await close();
+  });
+
   it("next_action reads a named project and lists every project", async () => {
     const { request, close } = await connectClient({ vaultPath: vault.path });
     const named = await request("tools/call", {

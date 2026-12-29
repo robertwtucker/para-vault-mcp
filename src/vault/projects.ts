@@ -8,6 +8,7 @@ import path from "node:path";
 import { differenceInCalendarDays } from "date-fns";
 import { toVaultRelative } from "./daily.js";
 import { parseFrontmatter } from "./frontmatter.js";
+import { errorMessage } from "./note-io.js";
 import type { VaultConfig } from "./config.js";
 
 export interface DateError {
@@ -194,7 +195,7 @@ async function loadProject(
       path: projectPath,
       hasProjectFile: true,
       tags: [],
-      readError: e instanceof Error ? e.message : String(e),
+      readError: errorMessage(e),
     };
   }
   const { data, error, rawFrontmatter } = parseFrontmatter(raw);
