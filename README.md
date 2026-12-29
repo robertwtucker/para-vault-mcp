@@ -8,7 +8,7 @@ Section names and PARA folder paths are configurable via `_system/PARA-conventio
 
 ## Status
 
-Five tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. See the [CHANGELOG](CHANGELOG.md) for what shipped in the current release, and [GitHub Issues](https://github.com/robertwtucker/para-vault-mcp/issues) for the roadmap.
+Six tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. See the [CHANGELOG](CHANGELOG.md) for what shipped in the current release, and [GitHub Issues](https://github.com/robertwtucker/para-vault-mcp/issues) for the roadmap.
 
 ## Tools
 
@@ -19,6 +19,7 @@ Five tools, MIT-licensed, published on npm as `@robertwtucker/para-vault-mcp`. S
 | `capture`             | Prepend an idea, URL, or note to today's daily-note **Captures** section. Returns a structured receipt (`ok`, `path`, `section`, `position`, `line`, `createdDailyNote`, `bytes`) as `structuredContent` and as JSON text. Content over 8 KiB is refused with `isError: true` and `{ ok: false, reason: "too_large", message, limitBytes }`. |
 | `log_work`            | Append a work-log entry (something done or worked on) to today's daily-note **Work Log** section. Returns the same receipt shape as `capture` (`position: "append"`). Content over 8 KiB is refused with `isError: true` and a structured `too_large` reason. |
 | `daily_review_status` | Report the state of today's daily-review surface: today's note existence, inbox items and count, the prior daily note's path for reconciliation, and `## End-of-Day Check` checkboxes. A present-but-unreadable daily note reports `dailyNoteExists: true` plus `dailyNoteError` rather than reporting as missing. Opt in to `include_body: true` and/or `include_previous_body: true` to receive the on-disk daily-note body inline (fresh read, no caching, 128 KB cap with explicit truncation reporting). Opt in to `include_conventions_body: true` to also receive `conventionsBody` (`{content, truncated, totalBytes, error?}`): the body of `_system/PARA-conventions.md` with frontmatter stripped, read at call time under the same cap. Omitted when the file is absent; `error` is set when it is unreadable or its frontmatter no longer parses. |
+| `read_note`           | Read a vault-relative Markdown note. Returns `ok`, `path`, parsed `frontmatter`, `rawFrontmatter`, `body`, and `version` (`sha256:<hex>` of the raw bytes) as `structuredContent` and as JSON text. Invalid YAML is still a successful read and sets `frontmatterError`. Paths outside the vault, `..`, `.obsidian/`, `.git/`, missing files, directories, and non-`.md` files are refused with `isError: true`. |
 
 All write tools auto-prefix the standard markdown list bullet (`- `) and are idempotent against double-prefixing.
 
@@ -34,7 +35,7 @@ claude mcp add para-vault \
   -- npx -y @robertwtucker/para-vault-mcp@latest
 ```
 
-Restart Claude Code, then run `/mcp` — you should see `para-vault` listed with all five tools.
+Restart Claude Code, then run `/mcp` — you should see `para-vault` listed with all six tools.
 
 ### Claude Desktop
 
