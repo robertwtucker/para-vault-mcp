@@ -6,7 +6,7 @@ import { buildServer } from "../src/server.js";
 import { loadBundledSkills } from "../src/skills.js";
 import { DEFAULT_CONFIG, type VaultConfig } from "../src/vault/config.js";
 import { WRITE_TOOL_OUTPUT_SCHEMA } from "../src/tools/receipt.js";
-import { dailyNotePath } from "../src/vault/daily.js";
+import { dailyNotePath, toVaultRelative } from "../src/vault/daily.js";
 import { makeTmpVault } from "./helpers/tmp-vault.js";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -237,6 +237,11 @@ describe("notes that are not valid UTF-8 over tools/call", () => {
     edit_section: `${TEXT}- two\n`,
     patch_note: TEXT.replace("- one", "- two"),
   };
+  const DAILY_TEXT = "# Today\n\nCaf\u00e9\n\n## Work Log\n\n- one\n\n## Captures\n\n- idea\n";
+  const DAILY_EDITED: Record<string, string> = {
+    capture: DAILY_TEXT.replace("- idea", "- two\n- idea"),
+    log_work: DAILY_TEXT.replace("- one", "- one\n- two"),
+  };
 
   let vault: { path: string; cleanup: () => void };
   let client: Awaited<ReturnType<typeof connectClient>>;
@@ -248,6 +253,8 @@ describe("notes that are not valid UTF-8 over tools/call", () => {
     await client.close();
     vault.cleanup();
   });
+
+  const dailyPath = () => toVaultRelative(vault.path, dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG));
 
   function saveNote(relativePath: string, bytes: Buffer): string {
     const file = path.join(vault.path, relativePath);
@@ -285,6 +292,17 @@ describe("notes that are not valid UTF-8 over tools/call", () => {
     const { result } = await client.request("tools/call", { name, arguments: EDITS[name] });
     expect(result?.structuredContent?.ok).toBe(true);
     expect(readFileSync(file, "utf8")).toBe(`\uFEFF${EDITED[name]}`);
+  });
+
+  it.each(Object.keys(DAILY_EDITED))("%s refuses today's note and leaves its bytes unchanged", async (name) => {
+    await expectRefused(name, { content: "two" }, dailyPath(), Buffer.from(DAILY_TEXT, "latin1"));
+  });
+
+  it.each(Object.keys(DAILY_EDITED))("%s still edits a daily note with a byte order mark", async (name) => {
+    const file = saveNote(dailyPath(), Buffer.from(`\uFEFF${DAILY_TEXT}`, "utf8"));
+    const { result } = await client.request("tools/call", { name, arguments: { content: "two" } });
+    expect(result?.structuredContent?.ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe(`\uFEFF${DAILY_EDITED[name]}`);
   });
 });
 
