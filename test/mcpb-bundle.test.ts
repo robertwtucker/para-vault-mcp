@@ -104,7 +104,7 @@ describe.skipIf(!process.env.MCPB_BUNDLE_TEST)("staged .mcpb bundle", () => {
     expect(p.packageManager).toBeUndefined();
   });
 
-  it("serves all five tools from outside the repo, for a vault path with a space", async () => {
+  it("serves all registered tools from outside the repo, for a vault path with a space", async () => {
     const server = startServer(process.execPath, [path.join(stageDir, "dist/index.js")], {
       cwd: os.tmpdir(),
       env: { ...process.env, OBSIDIAN_VAULT_PATH: vaultDir },
@@ -114,7 +114,14 @@ describe.skipIf(!process.env.MCPB_BUNDLE_TEST)("staged .mcpb bundle", () => {
     const res = await server.request(2, "tools/list", MODERN_META);
     expect(res.error).toBeUndefined();
     const toolNames = res.result?.tools.map((t: { name: string }) => t.name);
-    expect(toolNames.sort()).toEqual(["capture", "daily_review_status", "find_project", "log_work", "next_action"]);
+    expect(toolNames.sort()).toEqual([
+      "capture",
+      "daily_review_status",
+      "find_project",
+      "log_work",
+      "next_action",
+      "read_note",
+    ]);
 
     // Startup only stats the vault; a tool call proves the spaced path is read.
     const call = await server.request(3, "tools/call", {

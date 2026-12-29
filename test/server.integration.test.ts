@@ -85,7 +85,7 @@ describe("MCP server over the real wire protocol", () => {
     await close();
   });
 
-  it("lists all five tools through tools/list", async () => {
+  it("lists all registered tools through tools/list", async () => {
     const { request, close } = await connectClient();
     const res = await request("tools/list", {});
     const names = (res.result?.tools ?? []).map((t: { name: string }) => t.name);
@@ -96,6 +96,7 @@ describe("MCP server over the real wire protocol", () => {
       "find_project",
       "log_work",
       "next_action",
+      "read_note",
     ]);
     await close();
   });
@@ -228,7 +229,7 @@ describe("capture and log_work receipts over tools/call", () => {
     await close();
   });
 
-  it("advertises outputSchema only on capture and log_work", async () => {
+  it("advertises outputSchema on receipt tools and readOnlyHint on read_note", async () => {
     const { request, close } = await connectClient();
     const res = await request("tools/list", {});
     const tools = res.result?.tools ?? [];
@@ -236,6 +237,9 @@ describe("capture and log_work receipts over tools/call", () => {
       if (tool.name === "capture" || tool.name === "log_work") {
         expect(tool.outputSchema).toBeDefined();
         expect(tool.annotations).toBeUndefined();
+      } else if (tool.name === "read_note") {
+        expect(tool.outputSchema).toBeDefined();
+        expect(tool.annotations?.readOnlyHint).toBe(true);
       } else {
         expect(tool.outputSchema).toBeUndefined();
       }

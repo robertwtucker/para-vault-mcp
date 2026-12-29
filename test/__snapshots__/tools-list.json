@@ -306,6 +306,115 @@
           }
         }
       }
+    },
+    {
+      "name": "read_note",
+      "description": "Read a vault Markdown note: parsed frontmatter, the raw frontmatter block, the body, and a sha256 version hash of the file's raw bytes for expected_version on later writes.",
+      "inputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Vault-relative path to a Markdown note, for example `1-Projects/Build TX Homestead/_project.md`."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "outputSchema": {
+        "type": "object",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": true
+              },
+              "path": {
+                "type": "string"
+              },
+              "frontmatter": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "rawFrontmatter": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "frontmatterError": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "path",
+              "frontmatter",
+              "rawFrontmatter",
+              "body",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "const": false
+              },
+              "message": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "limitBytes": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "matchCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "invalid_path",
+                  "not_found",
+                  "unreadable"
+                ]
+              }
+            },
+            "required": [
+              "ok",
+              "message",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
     }
   ]
 }

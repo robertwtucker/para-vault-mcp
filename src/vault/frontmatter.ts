@@ -31,7 +31,7 @@ export function parseFrontmatter(raw: string): ParsedNote {
   } catch (e) {
     const stripped = raw.replace(/^---\n[\s\S]*?\n---\n?/, "");
     const message = e instanceof Error ? e.message : String(e);
-    return { data: {}, body: stripped, rawFrontmatter: "", error: message };
+    return { data: {}, body: stripped, rawFrontmatter: extractRawFrontmatter(raw), error: message };
   }
 }
 
