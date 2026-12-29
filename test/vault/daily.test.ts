@@ -679,6 +679,12 @@ describe("dailyNotePath containment (#97)", () => {
     expect(() => dailyNotePath(vault.path, day, escaping)).toThrow(/outside the daily-notes folder/);
   });
 
+  it("names the escaping path relative to the vault", () => {
+    expect(() => dailyNotePath(vault.path, day, escaping)).toThrow(
+      "Daily note path resolves outside the daily-notes folder: ../escape-97/2026-12-16.md",
+    );
+  });
+
   it("keeps a nested format inside the folder", () => {
     const nested = { ...DEFAULT_CONFIG, dailyNoteFormat: "yyyy/MM/yyyy-MM-dd" };
     expect(dailyNotePath(vault.path, day, nested)).toBe(

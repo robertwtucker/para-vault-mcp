@@ -143,7 +143,7 @@ export function dailyNotePath(vaultPath: string, date: Date, config: VaultConfig
   const folderRoot = path.resolve(vaultPath, config.dailyNotesFolder);
   const file = path.resolve(folderRoot, `${format(date, config.dailyNoteFormat)}.md`);
   if (!file.startsWith(folderRoot + path.sep)) {
-    throw new Error(`Daily note path resolves outside the daily-notes folder: ${file}`);
+    throw new Error(`Daily note path resolves outside the daily-notes folder: ${toVaultRelative(vaultPath, file)}`);
   }
   return file;
 }
