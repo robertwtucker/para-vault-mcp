@@ -347,6 +347,7 @@ function errno(e: unknown): string | undefined {
   return (e as NodeJS.ErrnoException).code;
 }
 
+// Node's filesystem error messages quote absolute paths, and refusals must not.
 function errorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
+  return errno(e) ?? (e instanceof Error ? e.message : String(e));
 }
