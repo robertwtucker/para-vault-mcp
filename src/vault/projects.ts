@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { globby } from "globby";
 import path from "node:path";
 import { differenceInCalendarDays } from "date-fns";
+import { toVaultRelative } from "./daily.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import type { VaultConfig } from "./config.js";
 
@@ -28,6 +29,7 @@ export interface FindProjectsResult {
 
 export interface ProjectSummary {
   name: string;
+  /** Vault-relative project folder, with `/` separators. */
   path: string;
   hasProjectFile: boolean;
   status?: string;
@@ -72,7 +74,7 @@ export async function findProjects(
   const now = options.now ?? new Date();
 
   const summaries = await Promise.all(
-    dirs.map(async (dir) => loadProject(projectsRoot, dir, now)),
+    dirs.map(async (dir) => loadProject(vaultPath, projectsRoot, dir, now)),
   );
 
   // Built from `summaries`, never from `filtered`. Every frontmatter-derived
@@ -167,9 +169,14 @@ function extractAreaString(value: unknown): string | undefined {
   return undefined;
 }
 
-async function loadProject(projectsRoot: string, dir: string, now: Date): Promise<ProjectSummary> {
-  const projectPath = path.join(projectsRoot, dir);
-  const projectFile = path.join(projectPath, "_project.md");
+async function loadProject(
+  vaultPath: string,
+  projectsRoot: string,
+  dir: string,
+  now: Date,
+): Promise<ProjectSummary> {
+  const projectFile = path.join(projectsRoot, dir, "_project.md");
+  const projectPath = toVaultRelative(vaultPath, path.dirname(projectFile));
   let raw: string | undefined;
   try {
     raw = await readFile(projectFile, "utf8");

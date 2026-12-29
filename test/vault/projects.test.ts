@@ -449,11 +449,12 @@ updated: 2026-08-01
       }
     });
 
-    it("carries an absolute path matching the project summary", async () => {
+    it("carries a vault-relative path matching the project summary", async () => {
       const v = vaultWithCorruption();
       try {
-        const { parseFailures } = await findProjects(v.path, DEFAULT_CONFIG);
-        expect(parseFailures[0]!.path).toBe(path.join(v.path, "1-Projects", "Sample Project"));
+        const { projects, parseFailures } = await findProjects(v.path, DEFAULT_CONFIG);
+        expect(parseFailures[0]!.path).toBe("1-Projects/Sample Project");
+        expect(projects.find((p) => p.name === "Sample Project")!.path).toBe(parseFailures[0]!.path);
       } finally {
         v.cleanup();
       }
