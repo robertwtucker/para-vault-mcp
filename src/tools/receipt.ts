@@ -22,7 +22,9 @@ export const REFUSAL_REASONS = [
 
 export type RefusalReason = (typeof REFUSAL_REASONS)[number];
 
-export const receiptSuccessBaseSchema = z.strictObject({
+// z.object is not enough: for output schemas Zod publishes it with
+// additionalProperties: false, so clients would reject fields added later.
+export const receiptSuccessBaseSchema = z.looseObject({
   ok: z.literal(true),
   path: z.string(),
 });
@@ -70,7 +72,7 @@ const refusalFields = {
 export function refusalSchemaFor<const Reasons extends readonly [RefusalReason, ...RefusalReason[]]>(
   reasons: Reasons,
 ) {
-  return z.strictObject({
+  return z.looseObject({
     ...refusalFields,
     reason: z.enum(reasons),
   });
@@ -138,16 +140,20 @@ export const PATCH_NOTE_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
   patchNoteRefusalSchema,
 ]);
 
-export type WriteReceiptSuccess = z.infer<typeof writeReceiptSuccessSchema>;
+// Loose schemas infer an index signature, which would let a handler send a
+// misspelled field unnoticed.
+type KnownFields<T> = { [K in keyof T as string extends K ? never : K]: T[K] };
+
+export type WriteReceiptSuccess = KnownFields<z.infer<typeof writeReceiptSuccessSchema>>;
 export type WriteToolRefusal = z.infer<typeof writeToolRefusalSchema>;
 export type WriteToolOutput = z.infer<typeof WRITE_TOOL_OUTPUT_SCHEMA>;
-export type ReadNoteSuccess = z.infer<typeof readNoteSuccessSchema>;
+export type ReadNoteSuccess = KnownFields<z.infer<typeof readNoteSuccessSchema>>;
 export type ReadNoteOutput = z.infer<typeof READ_NOTE_OUTPUT_SCHEMA>;
-export type UpdateFrontmatterSuccess = z.infer<typeof updateFrontmatterSuccessSchema>;
+export type UpdateFrontmatterSuccess = KnownFields<z.infer<typeof updateFrontmatterSuccessSchema>>;
 export type UpdateFrontmatterOutput = z.infer<typeof UPDATE_FRONTMATTER_OUTPUT_SCHEMA>;
-export type EditSectionSuccess = z.infer<typeof editSectionSuccessSchema>;
+export type EditSectionSuccess = KnownFields<z.infer<typeof editSectionSuccessSchema>>;
 export type EditSectionOutput = z.infer<typeof EDIT_SECTION_OUTPUT_SCHEMA>;
-export type PatchNoteSuccess = z.infer<typeof patchNoteSuccessSchema>;
+export type PatchNoteSuccess = KnownFields<z.infer<typeof patchNoteSuccessSchema>>;
 export type PatchNoteOutput = z.infer<typeof PATCH_NOTE_OUTPUT_SCHEMA>;
 
 export interface ToolReceiptResult<T extends object> {
