@@ -1,0 +1,85 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Robert Tucker
+ * SPDX-License-Identifier: MIT
+ */
+import { z } from "zod";
+
+export const REFUSAL_REASONS = [
+  "too_large",
+  "invalid_input",
+  "invalid_path",
+  "not_found",
+  "unreadable",
+  "write_failed",
+  "version_conflict",
+  "invalid_frontmatter",
+  "heading_not_found",
+  "duplicate_heading",
+  "match_not_found",
+  "multiple_matches",
+  "frontmatter_overlap",
+] as const;
+
+export type RefusalReason = (typeof REFUSAL_REASONS)[number];
+
+export const receiptSuccessBaseSchema = z.strictObject({
+  ok: z.literal(true),
+  path: z.string(),
+});
+
+export const writeReceiptSuccessSchema = receiptSuccessBaseSchema.extend({
+  section: z.string(),
+  position: z.enum(["prepend", "append"]),
+  line: z.string(),
+  createdDailyNote: z.boolean(),
+  bytes: z.number().int().nonnegative(),
+});
+
+const refusalFields = {
+  ok: z.literal(false as const),
+  message: z.string(),
+  path: z.string().optional(),
+  version: z.string().optional(),
+  limitBytes: z.number().int().positive().optional(),
+  matchCount: z.number().int().nonnegative().optional(),
+};
+
+export function refusalSchemaFor<const Reasons extends readonly [RefusalReason, ...RefusalReason[]]>(
+  reasons: Reasons,
+) {
+  return z.strictObject({
+    ...refusalFields,
+    reason: z.enum(reasons),
+  });
+}
+
+export const writeToolRefusalSchema = refusalSchemaFor(["too_large"]);
+
+export const WRITE_TOOL_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
+  writeReceiptSuccessSchema,
+  writeToolRefusalSchema,
+]);
+
+export type WriteReceiptSuccess = z.infer<typeof writeReceiptSuccessSchema>;
+export type WriteToolRefusal = z.infer<typeof writeToolRefusalSchema>;
+export type WriteToolOutput = z.infer<typeof WRITE_TOOL_OUTPUT_SCHEMA>;
+
+export interface ToolReceiptResult<T extends object> {
+  content: { type: "text"; text: string }[];
+  structuredContent: T;
+  isError?: true;
+}
+
+export function receiptResult<T extends object>(structuredContent: T): ToolReceiptResult<T> {
+  return {
+    content: [{ type: "text" as const, text: JSON.stringify(structuredContent) }],
+    structuredContent,
+  };
+}
+
+export function refusalResult<T extends { ok: false }>(structuredContent: T): ToolReceiptResult<T> {
+  return {
+    ...receiptResult(structuredContent),
+    isError: true,
+  };
+}
