@@ -231,6 +231,11 @@ describe("patch_note over tools/call", () => {
       { find: "\nBody", replace: "\nNew" },
       { reason: "frontmatter_overlap", matchCount: 0 },
     );
+    await expectRefused(
+      "\uFEFF---\ntitle: Example\n---\nBody\n",
+      { find: "\nBody", replace: "\nNew" },
+      { reason: "frontmatter_overlap", matchCount: 0 },
+    );
   });
 
   it("refuses a spanning match even when the text also matches in the body", async () => {
