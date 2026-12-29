@@ -317,7 +317,7 @@
           "path": {
             "type": "string",
             "minLength": 1,
-            "description": "Vault-relative path to a Markdown note, for example `1-Projects/Build TX Homestead/_project.md`."
+            "description": "Vault-relative path to a Markdown note, for example `1-Projects/Example Project/_project.md`."
           }
         },
         "required": [
@@ -426,7 +426,7 @@
           "path": {
             "type": "string",
             "minLength": 1,
-            "description": "Vault-relative path to an existing Markdown note, for example `1-Projects/Build TX Homestead/_project.md`."
+            "description": "Vault-relative path to an existing Markdown note, for example `1-Projects/Example Project/_project.md`."
           },
           "set": {
             "description": "Top-level frontmatter keys to set or add. Date strings stay strings. New keys are appended in this order.",

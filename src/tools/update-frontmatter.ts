@@ -32,7 +32,7 @@ export const updateFrontmatterInputSchema = {
     .string()
     .min(1)
     .describe(
-      "Vault-relative path to an existing Markdown note, for example `1-Projects/Build TX Homestead/_project.md`.",
+      "Vault-relative path to an existing Markdown note, for example `1-Projects/Example Project/_project.md`.",
     ),
   set: z
     .record(z.string().min(1), frontmatterValueSchema)
