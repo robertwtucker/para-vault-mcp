@@ -274,13 +274,15 @@ function withLineEnding(line: string, eol: string): string {
   return eol === "\r\n" ? line.replace(/\r?\n/g, eol) : line;
 }
 
+function appendNewSection(content: string, heading: string, entry: string, eol: string): string {
+  const sep = content.endsWith("\n") ? "" : eol;
+  return `${content}${sep}${eol}${heading}${eol}${entry}${eol}`;
+}
+
 function upsertSectionAppend(content: string, section: string, entry: string, eol: string): string {
   const heading = `## ${section}`;
   const idx = findSectionHeading(content, section);
-  if (idx === -1) {
-    const sep = content.endsWith("\n") ? "" : eol;
-    return `${content}${sep}${eol}${heading}${eol}${entry}${eol}`;
-  }
+  if (idx === -1) return appendNewSection(content, heading, entry, eol);
   const afterHeading = idx + heading.length;
   const nextHeading = content.slice(afterHeading).search(/\n##\s/);
   const sectionEnd = nextHeading === -1 ? content.length : afterHeading + nextHeading + 1;
@@ -302,19 +304,17 @@ export async function prependToSectionList(
   return withFileLock(file, async () => {
     const ensured = await ensureDailyNote(vaultPath, date, config);
     const content = await readForEdit(vaultPath, file);
-    const updated = upsertSectionListPrepend(content, section, line);
-    await atomicWrite(file, updated);
-    return { path: file, createdDailyNote: ensured.created, line };
+    const eol = noteLineEnding(content);
+    const entry = withLineEnding(line, eol);
+    await atomicWrite(file, upsertSectionListPrepend(content, section, entry, eol));
+    return { path: file, createdDailyNote: ensured.created, line: entry };
   });
 }
 
-function upsertSectionListPrepend(content: string, section: string, line: string): string {
+function upsertSectionListPrepend(content: string, section: string, entry: string, eol: string): string {
   const heading = `## ${section}`;
   const idx = findSectionHeading(content, section);
-  if (idx === -1) {
-    const sep = content.endsWith("\n") ? "" : "\n";
-    return `${content}${sep}\n${heading}\n${line}\n`;
-  }
+  if (idx === -1) return appendNewSection(content, heading, entry, eol);
   const afterHeadingStart = idx + heading.length;
   const afterHeading = content.slice(afterHeadingStart);
   const nextHeadingMatch = afterHeading.match(/\n##\s/);
@@ -358,11 +358,13 @@ function upsertSectionListPrepend(content: string, section: string, line: string
     }
   }
 
-  const newBodyLines = [...bodyLines];
-  newBodyLines.splice(insertLineIdx, 0, line);
-  const newBody = newBodyLines.join("\n");
-
-  return content.slice(0, afterHeadingStart) + newBody + content.slice(sectionEnd);
+  if (insertLineIdx === bodyLines.length && sectionEnd === content.length) {
+    return `${content}${eol}${entry}`;
+  }
+  const insertAt = bodyLines
+    .slice(0, insertLineIdx)
+    .reduce((offset, bodyLine) => offset + bodyLine.length + 1, afterHeadingStart);
+  return `${content.slice(0, insertAt)}${entry}${eol}${content.slice(insertAt)}`;
 }
 
 export interface InboxItem {

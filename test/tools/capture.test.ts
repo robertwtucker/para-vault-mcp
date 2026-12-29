@@ -4,7 +4,8 @@ import { WRITE_TOOL_OUTPUT_SCHEMA } from "../../src/tools/receipt.js";
 import { DEFAULT_CONFIG } from "../../src/vault/config.js";
 import { makeTmpVault } from "../helpers/tmp-vault.js";
 import { dailyNotePath } from "../../src/vault/daily.js";
-import { existsSync, readFileSync } from "node:fs";
+import { connectClient } from "../helpers/in-memory-client.js";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 describe("captureTool", () => {
@@ -78,4 +79,73 @@ describe("captureTool", () => {
   it("declares snake_case name", () => {
     expect(captureTool.name).toBe("capture");
   });
+});
+
+describe("capture line endings over tools/call", () => {
+  let vault: { path: string; cleanup: () => void };
+  let client: Awaited<ReturnType<typeof connectClient>>;
+  beforeEach(async () => {
+    vault = makeTmpVault();
+    client = await connectClient(vault.path);
+  });
+  afterEach(async () => {
+    await client.close();
+    vault.cleanup();
+  });
+
+  const captureTo = async (note: string, content: string) => {
+    const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, note);
+    const res = await client.request("tools/call", { name: "capture", arguments: { content } });
+    const receipt = WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent);
+    expect(receipt.ok).toBe(true);
+    return { receipt, text: readFileSync(file, "utf8") };
+  };
+
+  it.each([
+    [
+      "a section with entries",
+      "# Day\n\n## Captures\n- one\n\n## Work Log\n",
+      "# Day\n\n## Captures\n- two\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a comment before the entries",
+      "## Captures\n<!-- ideas -->\n\n- one\n\n## Work Log\n",
+      "## Captures\n<!-- ideas -->\n\n- two\n- one\n\n## Work Log\n",
+    ],
+    ["a subheading", "## Captures\n\n### Sub\n- one\n", "## Captures\n\n- two\n### Sub\n- one\n"],
+    ["an empty section", "## Captures\n\n## Work Log\n", "## Captures\n\n- two\n## Work Log\n"],
+    ["an empty section with no blank line", "## Captures\n## Work Log\n", "## Captures\n- two\n## Work Log\n"],
+    ["an empty last section", "# Day\n## Captures\n", "# Day\n## Captures\n\n- two"],
+    ["an empty last section with no final line break", "# Day\n## Captures", "# Day\n## Captures\n- two"],
+    ["no final line break", "# Day\n## Captures\n- one", "# Day\n## Captures\n- two\n- one"],
+    ["no Captures section", "# Day\n", "# Day\n\n## Captures\n- two\n"],
+    ["no Captures section and no final line break", "# Day\ntext", "# Day\ntext\n\n## Captures\n- two\n"],
+  ])("uses the note's line ending: %s", async (_name, before, after) => {
+    expect((await captureTo(before, "two")).text).toBe(after);
+    expect((await captureTo(before.replaceAll("\n", "\r\n"), "two")).text).toBe(after.replaceAll("\n", "\r\n"));
+  });
+
+  it("keeps each existing line ending in a note that mixes them", async () => {
+    expect((await captureTo("# Day\r\n## Captures\n- one\n\r\n## Work Log\n", "two")).text).toBe(
+      "# Day\r\n## Captures\n- two\r\n- one\n\r\n## Work Log\n",
+    );
+    expect((await captureTo("# Day\r\n## Captures\r\n\n## Work Log\n", "two")).text).toBe(
+      "# Day\r\n## Captures\r\n\n- two\r\n## Work Log\n",
+    );
+    expect((await captureTo("# Day\n## Captures\r\n\r\n## Work Log\r\n", "two")).text).toBe(
+      "# Day\n## Captures\r\n\r\n- two\n## Work Log\r\n",
+    );
+  });
+
+  it.each(["two\n  - detail", "two\r\n  - detail"])(
+    "writes %j with CRLF in a CRLF note, and returns the line it wrote",
+    async (content) => {
+      const { receipt, text } = await captureTo("## Captures\r\n- one\r\n", content);
+      expect(text).toBe("## Captures\r\n- two\r\n  - detail\r\n- one\r\n");
+      const line = "- two\r\n  - detail";
+      expect(receipt).toMatchObject({ line, bytes: Buffer.byteLength(line) });
+    },
+  );
 });
