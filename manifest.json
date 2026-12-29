@@ -61,6 +61,10 @@
     {
       "name": "edit_section",
       "description": "Append, prepend, or replace Markdown under a heading in an existing vault note."
+    },
+    {
+      "name": "patch_note",
+      "description": "Replace one exact piece of text in the body of an existing vault note."
     }
   ],
   "compatibility": {
