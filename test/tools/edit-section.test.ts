@@ -139,6 +139,22 @@ describe("edit_section over tools/call", () => {
     });
     expect(receiptOf(lastAppend).ok).toBe(true);
     expect(readFileSync(file, "utf8")).toBe(["## Tasks", "- a", "", "## Log", "- last", "- end", ""].join("\n"));
+
+    writeFileSync(file, last);
+    const lastPrepend = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "## Log", mode: "prepend", content: "- first" },
+    });
+    expect(receiptOf(lastPrepend).ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe(["## Tasks", "- a", "", "## Log", "- first", "- last", ""].join("\n"));
+
+    writeFileSync(file, last);
+    const lastReplace = await request("tools/call", {
+      name: "edit_section",
+      arguments: { path: rel, heading: "## Log", mode: "replace", content: "- only" },
+    });
+    expect(receiptOf(lastReplace).ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe(["## Tasks", "- a", "", "## Log", "- only", ""].join("\n"));
     await close();
   });
 
