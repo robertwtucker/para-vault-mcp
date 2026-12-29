@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 import { format, subDays } from "date-fns";
-import { readFile, writeFile, rename, mkdir, stat, readdir, open, type FileHandle } from "node:fs/promises";
+import { readFile, mkdir, stat, readdir, open, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import type { VaultConfig } from "./config.js";
 import {
@@ -12,6 +12,7 @@ import {
   DEFAULT_PLACEHOLDER_TIME_FORMAT,
 } from "./daily-settings.js";
 import { translateMomentFormat } from "./moment-format.js";
+import { atomicWrite, withFileLock } from "./note-io.js";
 
 export const BODY_MAX_BYTES = 128 * 1024;
 
@@ -130,15 +131,6 @@ function errorEnvelope(e: unknown): BodyEnvelope {
     totalBytes: 0,
     error: e instanceof Error ? e.message : String(e),
   };
-}
-
-const fileLocks = new Map<string, Promise<unknown>>();
-
-function withFileLock<T>(file: string, fn: () => Promise<T>): Promise<T> {
-  const prev = fileLocks.get(file) ?? Promise.resolve();
-  const next = prev.then(fn, fn);
-  fileLocks.set(file, next.catch(() => {}));
-  return next;
 }
 
 /**
@@ -541,10 +533,4 @@ function extractEndOfDayChecks(content: string, sectionName: string): { label: s
     if (m) checks.push({ label: m[2]!.trim(), checked: m[1] === "x" });
   }
   return checks;
-}
-
-async function atomicWrite(file: string, content: string): Promise<void> {
-  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  await writeFile(tmp, content, "utf8");
-  await rename(tmp, file);
 }

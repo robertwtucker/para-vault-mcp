@@ -9,6 +9,7 @@ import {
   hasSectionHeading,
 } from "../../src/vault/daily.js";
 import { DEFAULT_CONFIG } from "../../src/vault/config.js";
+import { withFileLock } from "../../src/vault/note-io.js";
 import { makeTmpVault } from "../helpers/tmp-vault.js";
 import { readFileSync, existsSync, writeFileSync, mkdirSync, rmSync, utimesSync, symlinkSync } from "node:fs";
 import path from "node:path";
@@ -471,6 +472,33 @@ describe("prependToSectionList", () => {
       prependToSectionList(vault.path, date, "Captures", "- b", DEFAULT_CONFIG),
     ]);
     expect([a.createdDailyNote, b.createdDailyNote].filter(Boolean)).toHaveLength(1);
+  });
+
+  it("serializes a daily-note write against the shared per-file lock", async () => {
+    const date = new Date("2026-05-10T12:00:00Z");
+    const file = dailyNotePath(vault.path, date, DEFAULT_CONFIG);
+    await ensureDailyNote(vault.path, date, DEFAULT_CONFIG);
+    const order: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const locker = withFileLock(file, async () => {
+      order.push("lock");
+      await held;
+      order.push("unlock");
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const write = prependToSectionList(vault.path, date, "Captures", "- blocked", DEFAULT_CONFIG).then(
+      () => {
+        order.push("write");
+      },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(order).toEqual(["lock"]);
+    release();
+    await Promise.all([locker, write]);
+    expect(order).toEqual(["lock", "unlock", "write"]);
   });
 });
 
