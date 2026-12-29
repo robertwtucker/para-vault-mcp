@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: (c) 2026 Robert Tucker
  * SPDX-License-Identifier: MIT
  */
+import path from "node:path";
 import { z } from "zod";
 import { findProjects } from "../vault/projects.js";
 import { getNextAction } from "../vault/next-action.js";
@@ -32,7 +33,7 @@ export const nextActionTool = {
       if (!match) {
         return { content: [{ type: "text" as const, text: `Project not found: ${args.project}` }] };
       }
-      const action = await getNextAction(match.path);
+      const action = await getNextAction(path.join(vaultPath, match.path));
       return {
         content: [
           {
@@ -43,7 +44,11 @@ export const nextActionTool = {
       };
     }
     const all = await Promise.all(
-      projects.map(async (p) => ({ name: p.name, status: p.status, nextAction: await getNextAction(p.path) })),
+      projects.map(async (p) => ({
+        name: p.name,
+        status: p.status,
+        nextAction: await getNextAction(path.join(vaultPath, p.path)),
+      })),
     );
     return { content: [{ type: "text" as const, text: JSON.stringify(all, null, 2) }] };
   },

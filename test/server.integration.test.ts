@@ -4,7 +4,7 @@ import type { JSONRPCMessage } from "@modelcontextprotocol/server";
 import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { buildServer } from "../src/server.js";
 import { loadBundledSkills } from "../src/skills.js";
-import { DEFAULT_CONFIG } from "../src/vault/config.js";
+import { DEFAULT_CONFIG, type VaultConfig } from "../src/vault/config.js";
 import { WRITE_TOOL_OUTPUT_SCHEMA } from "../src/tools/receipt.js";
 import { dailyNotePath } from "../src/vault/daily.js";
 import { makeTmpVault } from "./helpers/tmp-vault.js";
@@ -30,8 +30,8 @@ interface JsonRpcResult {
  * test/server.test.ts exercises buildServer's own handler map, which cannot
  * catch drift between our registration call and what a real client invokes.
  */
-async function connectClient(options?: { skills?: SkillCatalog; vaultPath?: string }) {
-  const { mcp } = buildServer(options?.vaultPath ?? FIXTURE, DEFAULT_CONFIG, options);
+async function connectClient(options?: { skills?: SkillCatalog; vaultPath?: string; config?: VaultConfig }) {
+  const { mcp } = buildServer(options?.vaultPath ?? FIXTURE, options?.config ?? DEFAULT_CONFIG, options);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
 
   const pending = new Map<number, (m: JsonRpcResult) => void>();
@@ -493,6 +493,80 @@ describe("daily_review_status read failures over tools/call", () => {
     expect(JSON.stringify(res)).not.toContain(vault.path);
     const status = JSON.parse(res.result?.content[0].text);
     expect(status.conventionsBody).toEqual({ content: "", truncated: false, totalBytes: 0, error: "EACCES" });
+    await close();
+  });
+});
+
+describe("project tools over tools/call", () => {
+  let vault: { path: string; cleanup: () => void };
+  beforeEach(() => (vault = makeTmpVault()));
+  afterEach(() => vault.cleanup());
+
+  function writeProject(folder: string, content: string): string {
+    const file = path.join(vault.path, folder, "_project.md");
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, content);
+    return file;
+  }
+
+  it.each([
+    ["1-Projects", "1-Projects"],
+    ["Work/Projects", "Work/Projects"],
+    ["./Work//Projects/", "Work/Projects"],
+  ])(
+    "find_project paths under %s are vault-relative and lead read_note to the project note",
+    async (projectsFolder, folder) => {
+      writeProject(`${projectsFolder}/Example Project`, "---\nstatus: active\n---\n");
+      writeProject(`${projectsFolder}/Broken Project`, "---\nstatus: [unclosed\n---\n");
+      const { request, close } = await connectClient({
+        vaultPath: vault.path,
+        config: { ...DEFAULT_CONFIG, projectsFolder },
+      });
+      const res = await request("tools/call", { name: "find_project", arguments: {} });
+      expect(JSON.stringify(res)).not.toContain(vault.path);
+      const { projects, parseFailures } = JSON.parse(res.result?.content[0].text);
+      expect(projects.map((p: { path: string }) => p.path)).toContain(`${folder}/Example Project`);
+      expect(parseFailures.map((p: { path: string }) => p.path)).toEqual([`${folder}/Broken Project`]);
+
+      for (const project of [`${folder}/Example Project`, parseFailures[0].path]) {
+        const read = await request("tools/call", {
+          name: "read_note",
+          arguments: { path: `${project}/_project.md` },
+        });
+        expect(read.result?.isError).toBeFalsy();
+        expect(read.result?.structuredContent.path).toBe(`${project}/_project.md`);
+      }
+      await close();
+    },
+  );
+
+  it("find_project's description says how to get from path to the note", async () => {
+    const { request, close } = await connectClient();
+    const { result } = await request("tools/list", {});
+    const tool = result?.tools.find((t: { name: string }) => t.name === "find_project");
+    expect(tool.description).toContain("vault-relative");
+    expect(tool.description).toContain("`<path>/_project.md`");
+    await close();
+  });
+
+  it("next_action reads a named project and lists every project", async () => {
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    const named = await request("tools/call", {
+      name: "next_action",
+      arguments: { project: "sample waiting" },
+    });
+    expect(JSON.parse(named.result?.content[0].text)).toEqual({
+      name: "Sample Waiting",
+      nextAction: "Follow up with legal",
+    });
+    const all = await request("tools/call", { name: "next_action", arguments: {} });
+    expect(JSON.parse(all.result?.content[0].text)).toEqual(
+      expect.arrayContaining([
+        { name: "Bare Project", nextAction: null },
+        { name: "Sample Active", status: "active", nextAction: "Write the failing test" },
+        { name: "Sample Waiting", status: "waiting", nextAction: "Follow up with legal" },
+      ]),
+    );
     await close();
   });
 });
