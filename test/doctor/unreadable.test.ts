@@ -37,6 +37,7 @@ describe.skipIf(asRoot)("doctor on unreadable paths", () => {
     lock("1-Projects");
     const results = await checkProjects(vault.path, DEFAULT_CONFIG);
     expect(results[0]!.status).toBe("fail");
+    expect(results[0]!.label).toMatch(/^projects folder 1-Projects could not be read: EACCES: permission denied/);
     expect(results[0]!.fix).toMatch(/permission/i);
   });
 

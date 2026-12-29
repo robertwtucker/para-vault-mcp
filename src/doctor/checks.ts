@@ -160,7 +160,9 @@ export async function checkProjects(vaultPath: string, config: VaultConfig): Pro
     found = await findProjects(vaultPath, config);
   } catch (e) {
     // The folder stats as a directory but can't be listed (EACCES/EPERM).
-    return [{ status: "fail", label: `projects folder ${folder} could not be read: ${errorMessage(e)}`, fix: permissionFix(folder) }];
+    // findProjects wraps the filesystem error, which the doctor shows in full.
+    const reason = e instanceof Error && e.cause !== undefined ? e.cause : e;
+    return [{ status: "fail", label: `projects folder ${folder} could not be read: ${errorMessage(reason)}`, fix: permissionFix(folder) }];
   }
   const { projects, parseFailures } = found;
   const count = projects.filter((p) => p.hasProjectFile).length;
