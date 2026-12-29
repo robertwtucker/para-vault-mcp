@@ -5,7 +5,7 @@ import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { buildServer } from "../src/server.js";
 import { loadBundledSkills } from "../src/skills.js";
 import { DEFAULT_CONFIG } from "../src/vault/config.js";
-import { CAPTURE_OUTPUT_SCHEMA, WRITE_TOOL_OUTPUT_SCHEMA } from "../src/tools/receipt.js";
+import { WRITE_TOOL_OUTPUT_SCHEMA } from "../src/tools/receipt.js";
 import { dailyNotePath } from "../src/vault/daily.js";
 import { makeTmpVault } from "./helpers/tmp-vault.js";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -243,7 +243,7 @@ describe("capture and log_work receipts over tools/call", () => {
       const res = await request("tools/call", { name: "capture", arguments: { content: "blocked" } });
       expect(res.result?.isError).toBe(true);
       expect(JSON.stringify(res)).not.toContain(vault.path);
-      const refusal = CAPTURE_OUTPUT_SCHEMA.parse(res.result?.structuredContent);
+      const refusal = WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent);
       expect(refusal).toEqual({
         ok: false,
         reason: "write_failed",
@@ -270,12 +270,41 @@ describe("capture and log_work receipts over tools/call", () => {
       const res = await request("tools/call", { name: "capture", arguments: { content: "blocked" } });
       expect(res.result?.isError).toBe(true);
       expect(JSON.stringify(res)).not.toContain(vault.path);
-      expect(CAPTURE_OUTPUT_SCHEMA.parse(res.result?.structuredContent)).toMatchObject({
+      expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent)).toMatchObject({
         ok: false,
         reason: "write_failed",
         message: "Write failed: EACCES",
         path: relativeDailyPath(vault.path),
       });
+      expect(readFileSync(note, "utf8")).toBe(before);
+      expect(readdirSync(folder)).toEqual([path.basename(note)]);
+    } finally {
+      chmodSync(folder, 0o755);
+      await close();
+    }
+  });
+
+  it("refuses a log_work without an absolute path and keeps an existing note when its write fails", async () => {
+    vault = makeTmpVault();
+    const note = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+    const folder = path.dirname(note);
+    const before = "# Today\n\n## Work Log\n\n- kept\n";
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(note, before);
+    chmodSync(folder, 0o555);
+    const { request, close } = await connectClient({ vaultPath: vault.path });
+    try {
+      const res = await request("tools/call", { name: "log_work", arguments: { content: "blocked" } });
+      expect(res.result?.isError).toBe(true);
+      expect(JSON.stringify(res)).not.toContain(vault.path);
+      const refusal = WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent);
+      expect(refusal).toEqual({
+        ok: false,
+        reason: "write_failed",
+        message: "Write failed: EACCES",
+        path: relativeDailyPath(vault.path),
+      });
+      expect(JSON.parse(res.result?.content[0].text)).toEqual(refusal);
       expect(readFileSync(note, "utf8")).toBe(before);
       expect(readdirSync(folder)).toEqual([path.basename(note)]);
     } finally {

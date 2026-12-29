@@ -12,7 +12,7 @@ import {
 import type { VaultConfig } from "../vault/config.js";
 import { errorMessage } from "../vault/note-io.js";
 import {
-  CAPTURE_OUTPUT_SCHEMA,
+  WRITE_TOOL_OUTPUT_SCHEMA,
   receiptResult,
   refusalResult,
   type WriteReceiptSuccess,
@@ -36,7 +36,7 @@ export const captureTool = {
   description:
     "Capture an idea, URL, or quick note into today's daily-note Captures section for later processing.",
   inputSchema: captureInputSchema,
-  outputSchema: CAPTURE_OUTPUT_SCHEMA,
+  outputSchema: WRITE_TOOL_OUTPUT_SCHEMA,
   async handler(args: z.infer<typeof inputObjectSchema>, vaultPath: string, config: VaultConfig) {
     if (Buffer.byteLength(args.content, "utf8") > MAX_BYTES) {
       return refusalResult({
