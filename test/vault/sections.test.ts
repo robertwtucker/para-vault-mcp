@@ -13,6 +13,12 @@ describe("noteBodyStart", () => {
     expect(noteBodyStart(raw)).toBe(0);
   });
 
+  it("starts the body after a leading BOM when there is no frontmatter", () => {
+    const raw = "\uFEFF## Log\n- a\n";
+    expect(noteBodyStart(raw)).toBe(1);
+    expect(raw.slice(noteBodyStart(raw))).toBe("## Log\n- a\n");
+  });
+
   it("skips a closed frontmatter block, including CRLF", () => {
     const lf = "---\ntitle: x\n---\n## Log\n";
     expect(lf.slice(noteBodyStart(lf))).toBe("## Log\n");
@@ -129,10 +135,28 @@ describe("locateSection", () => {
     expect(raw.slice(located.section.bodyStart, located.section.bodyEnd)).toBe("- last\n");
   });
 
-  it("scans only the body and ignores a heading-like line in frontmatter", () => {
-    const raw = "---\nheading: ## Log\n---\n## Tasks\n- a\n";
+  it("scans only the body and ignores an ATX heading line in frontmatter", () => {
+    const raw = "---\n## Log\ntitle: x\n---\n## Tasks\n- a\n";
+    expect(locateSection(raw, { level: 2, title: "Log" })).toMatchObject({
+      ok: false,
+      reason: "heading_not_found",
+    });
+    expect(locateSection(raw, { level: 2, title: "Tasks" }).ok).toBe(true);
+  });
+
+  it("finds a first-line heading after a leading BOM", () => {
+    const raw = "\uFEFF## Log\n- a\n";
     const located = locateSection(raw, { level: 2, title: "Log" });
-    expect(located).toMatchObject({ ok: false, reason: "heading_not_found" });
+    expect(located.ok).toBe(true);
+    const created = applySectionEdit(raw, {
+      heading: "## Log",
+      mode: "append",
+      content: "- b",
+      createIfMissing: true,
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.text).toBe("\uFEFF## Log\n- a\n- b\n");
   });
 
   it("refuses duplicate headings with the match count and line numbers", () => {
