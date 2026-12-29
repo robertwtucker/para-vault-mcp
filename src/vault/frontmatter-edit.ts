@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: (c) 2026 Robert Tucker
  * SPDX-License-Identifier: MIT
  */
-import { parseFrontmatter } from "./frontmatter.js";
+import { isKeyedObject, parseFrontmatter } from "./frontmatter.js";
 
 export type FrontmatterScalar = string | number | boolean | null;
 export type FrontmatterValue =
@@ -124,13 +124,20 @@ export function editFrontmatter(
 
   const text =
     located.bom + located.openLine + nextInner.join("") + located.closeLine + located.body;
-  if (text === raw) return { ok: true, text: raw, changedKeys: [] };
+  if (text === raw && Object.keys(set).length === 0) return { ok: true, text: raw, changedKeys: [] };
 
   const reparsed = parseFrontmatter(stripBom(text));
   if (reparsed.error !== undefined) {
     return refuse(
       "invalid_frontmatter",
       `The edited frontmatter would be invalid YAML, so the file was left unchanged: ${reparsed.error}`,
+    );
+  }
+  // Under a lone | or >, a "key: value" line is valid YAML but part of the text, not a key.
+  if (!isKeyedObject(reparsed.data)) {
+    return refuse(
+      "invalid_frontmatter",
+      "The text between the opening and closing --- lines is not a set of YAML keys, so the edit was refused and the file was left unchanged.",
     );
   }
   return { ok: true, text, changedKeys: changed };
