@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: (c) 2026 Robert Tucker
  * SPDX-License-Identifier: MIT
  */
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { realpathSync } from "node:fs";
@@ -22,6 +23,7 @@ export type NoteIoReason =
   | "invalid_path"
   | "not_found"
   | "unreadable"
+  | "invalid_encoding"
   | "write_failed"
   | "version_conflict";
 
@@ -215,6 +217,13 @@ export async function withFileLock<T>(file: string, fn: () => Promise<T>): Promi
   return next;
 }
 
+// Decoding replaces invalid bytes, so writing the text back would change bytes
+// that the edit never named.
+export function encodingProblem(bytes: Buffer, relativePath: string): string | undefined {
+  if (isUtf8(bytes)) return undefined;
+  return `Note is not valid UTF-8, so editing it would change other bytes: ${relativePath}. Convert the note to UTF-8 and retry.`;
+}
+
 export async function writeNote(
   vaultPath: string,
   input: string,
@@ -230,6 +239,9 @@ export async function writeNote(
 
     const current = await readNote(vaultPath, input);
     if (!current.ok) return current;
+
+    const problem = encodingProblem(current.bytes, current.path);
+    if (problem !== undefined) return refusal("invalid_encoding", problem, current.path);
 
     if (expectedVersion !== undefined && expectedVersion !== current.version) {
       return {

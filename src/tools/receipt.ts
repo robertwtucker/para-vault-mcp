@@ -10,6 +10,7 @@ export type RefusalReason =
   | "invalid_path"
   | "not_found"
   | "unreadable"
+  | "invalid_encoding"
   | "write_failed"
   | "version_conflict"
   | "invalid_frontmatter"

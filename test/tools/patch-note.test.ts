@@ -291,7 +291,7 @@ describe("patch_note over tools/call", () => {
     await expectRefused(
       Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x20, 0x6f, 0x6b, 0x0a]),
       { find: "ok", replace: "yes" },
-      { reason: "unreadable", path: REL },
+      { reason: "invalid_encoding", path: REL },
     );
   });
 
