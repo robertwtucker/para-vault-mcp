@@ -18,6 +18,7 @@ describe("buildServer", () => {
       "log_work",
       "next_action",
       "read_note",
+      "update_frontmatter",
     ]);
   });
 

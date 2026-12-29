@@ -53,6 +53,10 @@
     {
       "name": "read_note",
       "description": "Read a vault Markdown note's body, frontmatter, and content version hash."
+    },
+    {
+      "name": "update_frontmatter",
+      "description": "Set or delete YAML frontmatter keys on an existing vault note."
     }
   ],
   "compatibility": {

@@ -121,6 +121,7 @@ describe.skipIf(!process.env.MCPB_BUNDLE_TEST)("staged .mcpb bundle", () => {
       "log_work",
       "next_action",
       "read_note",
+      "update_frontmatter",
     ]);
 
     // Startup only stats the vault; a tool call proves the spaced path is read.
