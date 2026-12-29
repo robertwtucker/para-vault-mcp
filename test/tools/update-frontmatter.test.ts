@@ -252,6 +252,54 @@ describe("update_frontmatter over tools/call", () => {
     await close();
   });
 
+  it.each([
+    ["only |", "|\n", { set: { status: "active" } }],
+    ["only >", ">\n", { set: { status: "active" } }],
+    ["only |-", "|-\n", { set: { status: "active" } }],
+    ["only | with CRLF", "|\r\n", { set: { status: "active" } }],
+    ["| above a line that already matches set", "|\nstatus: active\n", { set: { status: "active" } }],
+    ["| above a line that looks like the deleted key", "|\nstatus: active\n", { delete: ["status"] }],
+  ])("refuses a frontmatter block that is %s and leaves the file unchanged", async (_name, block, edit) => {
+    vault = makeTmpVault();
+    const rel = "1-Projects/Example Project/_project.md";
+    const file = path.join(vault.path, rel);
+    const eol = block.includes("\r\n") ? "\r\n" : "\n";
+    const original = `---${eol}${block}---${eol}${eol}## Log${eol}- First entry${eol}`;
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, original);
+    const { request, close } = await connectClient(vault.path);
+    const res = await request("tools/call", {
+      name: "update_frontmatter",
+      arguments: { path: rel, ...edit },
+    });
+    expect(readFileSync(file, "utf8")).toBe(original);
+    expect(res.result?.isError).toBe(true);
+    expect(receiptOf(res)).toMatchObject({
+      ok: false,
+      reason: "invalid_frontmatter",
+      path: rel,
+      message: expect.stringContaining("not a set of YAML keys"),
+    });
+    await close();
+  });
+
+  it("still sets a key when the block is empty, only a comment, or ends in an empty | value", async () => {
+    vault = makeTmpVault();
+    const rel = "note.md";
+    const file = path.join(vault.path, rel);
+    const { request, close } = await connectClient(vault.path);
+    for (const block of ["", "# project header\n", "notes: |\n"]) {
+      writeFileSync(file, `---\n${block}---\nBody\n`);
+      const res = await request("tools/call", {
+        name: "update_frontmatter",
+        arguments: { path: rel, set: { status: "active" } },
+      });
+      expect(receiptOf(res)).toMatchObject({ ok: true, changedKeys: ["status"] });
+      expect(readFileSync(file, "utf8")).toBe(`---\n${block}status: active\n---\nBody\n`);
+    }
+    await close();
+  });
+
   it("keeps a written date string as a string and returns the current version on a no-op", async () => {
     vault = makeTmpVault();
     const rel = "note.md";
