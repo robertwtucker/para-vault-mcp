@@ -54,6 +54,7 @@ export const editSectionTool = {
       "invalid_path",
       "not_found",
       "unreadable",
+      "invalid_encoding",
       "write_failed",
       "version_conflict",
       "heading_not_found",

@@ -39,7 +39,7 @@ const inputObjectSchema = z.object(patchNoteInputSchema);
 
 interface PatchRefusal {
   ok: false;
-  reason: "unreadable" | "match_not_found" | "multiple_matches" | "frontmatter_overlap";
+  reason: "match_not_found" | "multiple_matches" | "frontmatter_overlap";
   message: string;
   matchCount?: number;
 }
@@ -53,6 +53,7 @@ export const patchNoteTool = {
       "invalid_path",
       "not_found",
       "unreadable",
+      "invalid_encoding",
       "write_failed",
       "version_conflict",
       "match_not_found",
@@ -75,16 +76,6 @@ export const patchNoteTool = {
     let patchRefusal: PatchRefusal | undefined;
 
     const written = await writeNote(vaultPath, args.path, args.expected_version, (current) => {
-      // Decoding replaces invalid bytes, so writing the text back would change
-      // bytes outside the match.
-      if (!Buffer.from(current.text, "utf8").equals(current.bytes)) {
-        patchRefusal = {
-          ok: false,
-          reason: "unreadable",
-          message: `Note is not valid UTF-8, so patching it would change other bytes: ${current.path}. Convert it to UTF-8 and retry.`,
-        };
-        return current.text;
-      }
       const patched = patchBody(current.text, args.find, args.replace);
       if (!patched.ok) {
         patchRefusal = patched;

@@ -224,6 +224,70 @@ describe("unknown parameters over tools/call", () => {
   });
 });
 
+describe("notes that are not valid UTF-8 over tools/call", () => {
+  const NOTE = "1-Projects/Example Project/_project.md";
+  const TEXT = "---\nstatus: active\n---\n\nCaf\u00e9\n\n## Log\n- one\n";
+  const EDITS: Record<string, Record<string, unknown>> = {
+    update_frontmatter: { path: NOTE, set: { status: "waiting" } },
+    edit_section: { path: NOTE, heading: "Log", mode: "append", content: "- two" },
+    patch_note: { path: NOTE, find: "- one", replace: "- two" },
+  };
+  const EDITED: Record<string, string> = {
+    update_frontmatter: TEXT.replace("active", "waiting"),
+    edit_section: `${TEXT}- two\n`,
+    patch_note: TEXT.replace("- one", "- two"),
+  };
+
+  let vault: { path: string; cleanup: () => void };
+  let client: Awaited<ReturnType<typeof connectClient>>;
+  beforeEach(async () => {
+    vault = makeTmpVault();
+    client = await connectClient({ vaultPath: vault.path });
+  });
+  afterEach(async () => {
+    await client.close();
+    vault.cleanup();
+  });
+
+  function saveNote(relativePath: string, bytes: Buffer): string {
+    const file = path.join(vault.path, relativePath);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, bytes);
+    return file;
+  }
+
+  async function expectRefused(name: string, args: Record<string, unknown>, notePath: string, bytes: Buffer) {
+    const file = saveNote(notePath, bytes);
+    const { result } = await client.request("tools/call", { name, arguments: args });
+    expect(result?.isError).toBe(true);
+    expect(result?.structuredContent).toEqual({
+      ok: false,
+      reason: "invalid_encoding",
+      message: `Note is not valid UTF-8, so editing it would change other bytes: ${notePath}. Convert the note to UTF-8 and retry.`,
+      path: notePath,
+    });
+    expect(JSON.parse(result?.content[0].text)).toEqual(result?.structuredContent);
+    expect(readFileSync(file).equals(bytes)).toBe(true);
+    expect(readdirSync(path.dirname(file))).toEqual([path.basename(file)]);
+  }
+
+  it.each(Object.keys(EDITS))("%s refuses the note and leaves its bytes unchanged", async (name) => {
+    await expectRefused(name, EDITS[name]!, NOTE, Buffer.from(TEXT, "latin1"));
+  });
+
+  it.each(Object.keys(EDITS))("%s refuses it before comparing expected_version", async (name) => {
+    const args = { ...EDITS[name], expected_version: `sha256:${"0".repeat(64)}` };
+    await expectRefused(name, args, NOTE, Buffer.from(TEXT, "latin1"));
+  });
+
+  it.each(Object.keys(EDITS))("%s still edits a UTF-8 note with a byte order mark", async (name) => {
+    const file = saveNote(NOTE, Buffer.from(`\uFEFF${TEXT}`, "utf8"));
+    const { result } = await client.request("tools/call", { name, arguments: EDITS[name] });
+    expect(result?.structuredContent?.ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe(`\uFEFF${EDITED[name]}`);
+  });
+});
+
 describe("capture and log_work receipts over tools/call", () => {
   let vault: { path: string; cleanup: () => void } | undefined;
   afterEach(() => vault?.cleanup());
