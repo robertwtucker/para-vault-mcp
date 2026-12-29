@@ -234,6 +234,21 @@ describe("edit_section over tools/call", () => {
       },
     );
 
+    it.each(["## Log # #", "Log #"])(
+      "returns %j so that it does not name the section without the final #",
+      async (heading) => {
+        writeFileSync(file, "## Log\n- one\n\n## Log # #\n- two\n");
+        const first = await edit({ heading });
+        expect(first).toMatchObject({ ok: true, heading: "## Log # #", createdHeading: false });
+
+        expect(await edit({ heading: first.heading, content: "- y" })).toMatchObject({
+          ok: true,
+          heading: "## Log # #",
+        });
+        expect(readFileSync(file, "utf8")).toBe("## Log\n- one\n\n## Log # #\n- two\n- x\n- y\n");
+      },
+    );
+
     it("does not report a heading as added when create_if_missing finds it", async () => {
       writeFileSync(file, "## Log\n- one\n");
       expect(await edit({ heading: "Log", create_if_missing: true })).toMatchObject({
