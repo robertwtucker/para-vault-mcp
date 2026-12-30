@@ -54,7 +54,7 @@ const inputObjectSchema = z.object(editSectionInputSchema);
 export const editSectionTool = {
   name: "edit_section" as const,
   description:
-    "Append, prepend, or replace Markdown under a heading in an existing vault note. Returns the heading it edited, such as `## Log`, whether this call added that heading, the mode, and the new sha256 version. The returned heading can be passed back as `heading` without `level`. Does not create notes. " +
+    "Append, prepend, or replace Markdown under a heading in an existing vault note. A heading with no title, such as `##`, ends a section and cannot be the heading a call edits. Returns the heading it edited, such as `## Log`, whether this call added that heading, the mode, and the new sha256 version. The returned heading can be passed back as `heading` without `level`. Does not create notes. " +
     refusalNote([
       "invalid_input",
       "invalid_path",
