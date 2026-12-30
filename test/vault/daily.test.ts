@@ -662,6 +662,11 @@ describe("findSectionHeading", () => {
     expect(findSectionHeading(note, "End-of-Day Check")).toBe(-1);
   });
 
+  it("does not match a near miss or a heading inside a fence", () => {
+    expect(findSectionHeading("## Work Log Archive\n", "Work Log")).toBe(-1);
+    expect(findSectionHeading("```\n## Work Log\n```\n", "Work Log")).toBe(-1);
+  });
+
   it("backs hasSectionHeading", () => {
     expect(hasSectionHeading(note, "Captures")).toBe(true);
     expect(hasSectionHeading(note, "End-of-Day Check")).toBe(false);

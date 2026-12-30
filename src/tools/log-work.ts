@@ -10,7 +10,7 @@ import {
   type SectionWriteResult,
 } from "../vault/daily.js";
 import type { VaultConfig } from "../vault/config.js";
-import { dailyWriteRefusal } from "./daily-write.js";
+import { dailyHeadingRefusal, dailyWriteRefusal } from "./daily-write.js";
 import {
   WRITE_TOOL_OUTPUT_SCHEMA,
   receiptResult,
@@ -36,7 +36,15 @@ export const logWorkTool = {
   name: "log_work" as const,
   description:
     "Log a work-log entry (something done or worked on) to today's daily-note Work Log section. " +
-    refusalNote(["too_large", "invalid_encoding", "unreadable", "write_failed"]),
+    refusalNote([
+      "too_large",
+      "invalid_encoding",
+      "unreadable",
+      "heading_not_found",
+      "duplicate_heading",
+      "unsupported_edit",
+      "write_failed",
+    ]),
   inputSchema: logWorkInputSchema,
   outputSchema: WRITE_TOOL_OUTPUT_SCHEMA,
   async handler(args: z.infer<typeof inputObjectSchema>, vaultPath: string, config: VaultConfig) {
@@ -55,6 +63,8 @@ export const logWorkTool = {
     try {
       written = await appendToSection(vaultPath, date, config.workLogSection, line, config);
     } catch (e) {
+      const refused = dailyHeadingRefusal(e, notePath);
+      if (refused) return refused;
       return dailyWriteRefusal(e, notePath);
     }
     const receipt: WriteReceiptSuccess = {
