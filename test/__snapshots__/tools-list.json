@@ -512,7 +512,7 @@
     },
     {
       "name": "update_frontmatter",
-      "description": "Set or delete YAML frontmatter keys on an existing vault note. Untouched keys, comments, and the body stay byte-identical. Returns the keys that changed and the new sha256 version. Refusals set isError. Refusal reasons: invalid_input, invalid_path, not_found, unreadable, invalid_encoding, write_failed, version_conflict, invalid_frontmatter. Treat an unknown reason as a general refusal.",
+      "description": "Set or delete YAML frontmatter keys on an existing vault note. Untouched keys, comments, and the body stay byte-identical. Returns the keys that changed and the new sha256 version. Refusals set isError. Refusal reasons: invalid_input, invalid_path, not_found, unreadable, invalid_encoding, write_failed, version_conflict, invalid_frontmatter, unsupported_edit. Treat an unknown reason as a general refusal.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",

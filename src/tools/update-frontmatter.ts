@@ -5,6 +5,7 @@
 import { z } from "zod";
 import {
   editFrontmatter,
+  type FrontmatterEditResult,
   type FrontmatterValue,
 } from "../vault/frontmatter-edit.js";
 import { writeNote } from "../vault/note-io.js";
@@ -68,6 +69,7 @@ export const updateFrontmatterTool = {
       "write_failed",
       "version_conflict",
       "invalid_frontmatter",
+      "unsupported_edit",
     ]),
   inputSchema: updateFrontmatterInputSchema,
   outputSchema: UPDATE_FRONTMATTER_OUTPUT_SCHEMA,
@@ -84,9 +86,7 @@ export const updateFrontmatterTool = {
       });
     }
 
-    let editRefusal:
-      | { ok: false; reason: "invalid_input" | "invalid_frontmatter"; message: string }
-      | undefined;
+    let editRefusal: Extract<FrontmatterEditResult, { ok: false }> | undefined;
     let changedKeys: string[] = [];
 
     const written = await writeNote(vaultPath, args.path, args.expected_version, (current) => {

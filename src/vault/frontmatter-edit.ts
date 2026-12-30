@@ -10,9 +10,11 @@ export type FrontmatterValue =
   | FrontmatterValue[]
   | { [key: string]: FrontmatterValue };
 
+export type FrontmatterEditReason = "invalid_input" | "invalid_frontmatter" | "unsupported_edit";
+
 export type FrontmatterEditResult =
   | { ok: true; text: string; changedKeys: string[] }
-  | { ok: false; reason: "invalid_input" | "invalid_frontmatter"; message: string };
+  | { ok: false; reason: FrontmatterEditReason; message: string };
 
 interface KeySpan {
   key: string;
@@ -54,9 +56,10 @@ export function editFrontmatter(
   }
 
   const lines = splitLines(located.inner);
+  const originalIsKeys = isKeyedObject(parsed.data);
   if (hasTopLevelFlow(lines)) {
     return refuse(
-      "invalid_frontmatter",
+      originalIsKeys ? "unsupported_edit" : "invalid_frontmatter",
       "Frontmatter puts more than one key on a single line, so the edit was refused and the file was left unchanged.",
     );
   }
@@ -129,7 +132,7 @@ export function editFrontmatter(
   const reparsed = parseFrontmatter(stripBom(text));
   if (reparsed.error !== undefined) {
     return refuse(
-      "invalid_frontmatter",
+      originalIsKeys ? "unsupported_edit" : "invalid_frontmatter",
       `The edited frontmatter would be invalid YAML, so the file was left unchanged: ${reparsed.error}`,
     );
   }
@@ -298,7 +301,7 @@ function renderReplacement(
   const newMultiline = newLines.length > 1;
   if (comment !== undefined && (oldMultiline || newMultiline)) {
     return refuse(
-      "invalid_frontmatter",
+      "unsupported_edit",
       `Key "${key}" has an inline comment and a multiline value, so the replacement was refused and the file was left unchanged.`,
     );
   }
@@ -430,7 +433,7 @@ function isQuoted(value: string): boolean {
 }
 
 function refuse(
-  reason: "invalid_input" | "invalid_frontmatter",
+  reason: FrontmatterEditReason,
   message: string,
 ): Extract<FrontmatterEditResult, { ok: false }> {
   return { ok: false, reason, message };
