@@ -81,7 +81,7 @@ describe("captureTool", () => {
   });
 });
 
-describe("capture line endings over tools/call", () => {
+describe("capture over tools/call", () => {
   let vault: { path: string; cleanup: () => void };
   let client: Awaited<ReturnType<typeof connectClient>>;
   beforeEach(async () => {
@@ -148,4 +148,56 @@ describe("capture line endings over tools/call", () => {
       expect(receipt).toMatchObject({ line, bytes: Buffer.byteLength(line) });
     },
   );
+
+  it.each([
+    [
+      "an empty section",
+      "## Captures (today)\n\n## Work Log\n",
+      "## Captures (today)\n\n- one\n## Work Log\n",
+    ],
+    ["a closing mark", "## Captures ##\n\n## Work Log\n", "## Captures ##\n\n- one\n## Work Log\n"],
+    ["a tag", "## Captures #inbox\n\n## Work Log\n", "## Captures #inbox\n\n- one\n## Work Log\n"],
+    ["a colon", "## Captures: ideas\n\n## Work Log\n", "## Captures: ideas\n\n- one\n## Work Log\n"],
+    ["a longer word", "## CapturesOld\n\n## Work Log\n", "## CapturesOld\n\n- one\n## Work Log\n"],
+    [
+      "no blank line before the next heading",
+      "## Captures (today)\n## Work Log\n",
+      "## Captures (today)\n- one\n## Work Log\n",
+    ],
+    [
+      "only a paragraph",
+      "## Captures (today)\nSome text.\n\n## Work Log\n",
+      "## Captures (today)\n- one\nSome text.\n\n## Work Log\n",
+    ],
+    [
+      "only a comment",
+      "## Captures (today)\n<!-- ideas -->\n\n## Work Log\n",
+      "## Captures (today)\n<!-- ideas -->\n\n- one\n## Work Log\n",
+    ],
+    ["the last line of the note", "# Day\n## Captures (today)\n", "# Day\n## Captures (today)\n\n- one"],
+    ["no final line break", "# Day\n## Captures (today)", "# Day\n## Captures (today)\n- one"],
+    [
+      "a sentence with the section name before the heading",
+      "Notes go under ## Captures every day.\n\n## Captures\n",
+      "Notes go under ## Captures every day.\n\n- one\n## Captures\n",
+    ],
+  ])("keeps the heading line whole when text follows the name: %s", async (_name, before, after) => {
+    const second = after.replace("- one", "- two\n- one");
+    for (const eol of ["\n", "\r\n"]) {
+      const first = (await captureTo(before.replaceAll("\n", eol), "one")).text;
+      expect(first).toBe(after.replaceAll("\n", eol));
+      expect((await captureTo(first, "two")).text).toBe(second.replaceAll("\n", eol));
+    }
+  });
+
+  it("keeps a template's heading with text after the name in a new note", async () => {
+    writeFileSync(
+      path.join(vault.path, DEFAULT_CONFIG.dailyNoteTemplate),
+      "# {{date:YYYY-MM-DD}}\n\n## Captures (today)\n\n## Work Log\n",
+    );
+    const res = await client.request("tools/call", { name: "capture", arguments: { content: "one" } });
+    expect(res.result?.structuredContent).toMatchObject({ ok: true, createdDailyNote: true });
+    const text = readFileSync(dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG), "utf8");
+    expect(text).toMatch(/^# \d{4}-\d{2}-\d{2}\n\n## Captures \(today\)\n\n- one\n## Work Log\n$/);
+  });
 });

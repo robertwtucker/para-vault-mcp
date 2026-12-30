@@ -347,7 +347,7 @@ function upsertSectionListPrepend(content: string, section: string, entry: strin
   } else if (firstSubsectionLineIdx !== -1) {
     insertLineIdx = firstSubsectionLineIdx;
   } else {
-    insertLineIdx = 0;
+    insertLineIdx = 1;
     while (insertLineIdx < bodyLines.length) {
       const l = bodyLines[insertLineIdx]!;
       if (l.trim() === "" || l.trimStart().startsWith("<!--")) {
