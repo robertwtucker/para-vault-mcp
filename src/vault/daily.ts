@@ -326,29 +326,17 @@ export async function prependToSectionList(
     const content = await readForEdit(vaultPath, file);
     const eol = noteLineEnding(content);
     const entry = withLineEnding(line, eol);
-    await atomicWrite(
-      file,
-      upsertSectionListPrepend(content, section, entry, eol, [
-        config.workLogSection,
-        config.endOfDayCheckSection,
-      ]),
-    );
+    await atomicWrite(file, upsertSectionListPrepend(content, section, entry, eol));
     return { path: file, createdDailyNote: ensured.created, line: entry };
   });
 }
 
-function upsertSectionListPrepend(
-  content: string,
-  section: string,
-  entry: string,
-  eol: string,
-  laterSections: string[],
-): string {
+function upsertSectionListPrepend(content: string, section: string, entry: string, eol: string): string {
   const heading = `## ${section}`;
   const idx = findSectionHeading(content, section);
   if (idx === -1) return appendNewSection(content, heading, entry, eol);
   const afterHeadingStart = idx + heading.length;
-  const sectionEnd = captureSectionEnd(content, afterHeadingStart, laterSections);
+  const sectionEnd = captureSectionEnd(content, afterHeadingStart);
   const body = content.slice(afterHeadingStart, sectionEnd);
 
   const bodyLines = body.split("\n");
@@ -405,7 +393,7 @@ function lineText(line: string): string {
 }
 
 /** First `\n## ` outside a comment or fence, or the end of the note. */
-function captureSectionEnd(content: string, afterHeadingStart: number, laterSections: string[]): number {
+function captureSectionEnd(content: string, afterHeadingStart: number): number {
   let fence: { char: string; length: number } | undefined;
   let inComment = false;
   let start = afterHeadingStart;
@@ -421,14 +409,23 @@ function captureSectionEnd(content: string, afterHeadingStart: number, laterSect
     }
     const heading = /^##\s/.test(text) && start > afterHeadingStart && content.charAt(start - 1) === "\n";
     if (fence) {
+      if (heading && headingStaysInsideBlock(content, start, end, fence, false)) {
+        start = end;
+        continue;
+      }
+      if (heading) return start - 1;
       if (closesFence(text, fence)) fence = undefined;
-      else if (heading && sectionEndsHere(text, content, end, fence, false, laterSections)) return start - 1;
       start = end;
       continue;
     }
     if (inComment) {
+      // A closer on the heading line does not keep that heading inside the comment.
+      if (heading && headingStaysInsideBlock(content, start, end, undefined, true)) {
+        start = end;
+        continue;
+      }
+      if (heading) return start - 1;
       if (text.includes("-->")) inComment = false;
-      else if (heading && sectionEndsHere(text, content, end, undefined, true, laterSections)) return start - 1;
       start = end;
       continue;
     }
@@ -455,100 +452,92 @@ function captureSectionEnd(content: string, afterHeadingStart: number, laterSect
 }
 
 /**
- * A later daily-section heading ends Captures even when a block is still open.
- * Any other `## ` line is skipped only when that block closes before the next heading.
+ * A `## ` line stays inside an open block only when that block closes before the next heading.
+ * Any other `## ` line ends Captures, including a heading that is not Work Log or End-of-Day Check.
+ * A closer written on the heading line does not keep that heading inside the comment.
  */
-function sectionEndsHere(
-  text: string,
+function headingStaysInsideBlock(
   content: string,
+  headingStart: number,
   from: number,
   fence: { char: string; length: number } | undefined,
   inComment: boolean,
-  laterSections: string[],
 ): boolean {
-  if (laterSections.some((section) => headingNamesSection(text, section))) {
-    return !blockClosesBeforeSameHeading(content, from, fence, inComment, text);
+  const headingEnd = content.indexOf("\n", headingStart);
+  const heading = lineText(content.slice(headingStart, headingEnd === -1 ? content.length : headingEnd));
+  if (inComment && heading.includes("-->")) return false;
+  // A blank line before the `## ` line means that line is the next heading, not block text.
+  if (previousLineBlank(content, headingStart)) return false;
+  if (!blockClosesBeforeNextHeading(content, from, fence, inComment)) return false;
+  if (inComment) return commentCloserIsOwnLine(content, from);
+  return !fenceEndsAtHeading(content, from, fence);
+}
+
+/** The comment closes on a line that is only `-->`, before another `## ` line. */
+function commentCloserIsOwnLine(content: string, from: number): boolean {
+  let start = from;
+  while (start < content.length) {
+    const newline = content.indexOf("\n", start);
+    const text = lineText(content.slice(start, newline === -1 ? content.length : newline));
+    if (text.trim() === "-->") return true;
+    if (text.includes("-->") || /^##\s/.test(text)) return false;
+    start = newline === -1 ? content.length : newline + 1;
   }
-  if (blockClosesBeforeLaterHeading(content, from, fence, inComment)) return false;
+  return false;
+}
+
+/**
+ * The fence closer is the next line and nothing but blank lines follows it
+ * before the next heading. That shape ends the section at the heading.
+ */
+function fenceEndsAtHeading(
+  content: string,
+  from: number,
+  fence: { char: string; length: number } | undefined,
+): boolean {
+  if (!fence) return false;
+  const newline = content.indexOf("\n", from);
+  const next = lineText(content.slice(from, newline === -1 ? content.length : newline));
+  if (!closesFence(next, fence)) return false;
+  let start = newline === -1 ? content.length : newline + 1;
+  while (start < content.length) {
+    const lineEnd = content.indexOf("\n", start);
+    const text = lineText(content.slice(start, lineEnd === -1 ? content.length : lineEnd));
+    if (/^##\s/.test(text)) return true;
+    if (text.trim() !== "") return false;
+    start = lineEnd === -1 ? content.length : lineEnd + 1;
+  }
   return true;
 }
 
-/** Skip a repeated section heading only when the open block closes before that later heading. */
-function blockClosesBeforeSameHeading(
+function previousLineBlank(content: string, headingStart: number): boolean {
+  const previousBreak = content.lastIndexOf("\n", headingStart - 2);
+  const previous = lineText(content.slice(previousBreak + 1, headingStart - 1));
+  return previous.trim() === "";
+}
+
+/** True when the open block closes before another `## ` line. */
+function blockClosesBeforeNextHeading(
   content: string,
   from: number,
   fence: { char: string; length: number } | undefined,
   inComment: boolean,
-  heading: string,
 ): boolean {
   let openFenceState = fence;
   let commentOpen = inComment;
   let start = from;
   while (start < content.length) {
     const newline = content.indexOf("\n", start);
-    const end = newline === -1 ? content.length : newline + 1;
     const text = lineText(content.slice(start, newline === -1 ? content.length : newline));
     if (openFenceState) {
-      if (closesFence(text, openFenceState)) return nextHeadingIs(content, end, heading);
+      if (closesFence(text, openFenceState)) return true;
     } else if (commentOpen && text.includes("-->")) {
-      return nextHeadingIs(content, end, heading);
+      return true;
     }
     if (/^##\s/.test(text)) return false;
-    start = end;
+    start = newline === -1 ? content.length : newline + 1;
   }
   return false;
-}
-
-function nextHeadingIs(content: string, from: number, heading: string): boolean {
-  let start = from;
-  while (start < content.length) {
-    const newline = content.indexOf("\n", start);
-    const end = newline === -1 ? content.length : newline + 1;
-    const text = lineText(content.slice(start, newline === -1 ? content.length : newline));
-    if (/^##\s/.test(text)) return text === heading;
-    start = end;
-  }
-  return false;
-}
-
-function headingNamesSection(text: string, section: string): boolean {
-  const heading = `## ${section}`;
-  return text === heading || text.startsWith(`${heading} `) || text.startsWith(`${heading}\t`);
-}
-
-function blockClosesBeforeLaterHeading(
-  content: string,
-  from: number,
-  fence: { char: string; length: number } | undefined,
-  inComment: boolean,
-): boolean {
-  let openFenceState = fence;
-  let commentOpen = inComment;
-  let start = from;
-  let closed = false;
-  while (start < content.length) {
-    const newline = content.indexOf("\n", start);
-    const end = newline === -1 ? content.length : newline + 1;
-    const text = lineText(content.slice(start, newline === -1 ? content.length : newline));
-    if (!closed) {
-      if (openFenceState) {
-        if (closesFence(text, openFenceState)) {
-          openFenceState = undefined;
-          closed = true;
-        }
-      } else if (commentOpen && text.includes("-->")) {
-        commentOpen = false;
-        closed = true;
-      } else if (/^##\s/.test(text)) {
-        return false;
-      }
-      start = end;
-      continue;
-    }
-    if (/^##\s/.test(text)) return true;
-    start = end;
-  }
-  return closed;
 }
 
 function lineNumberAt(content: string, index: number): number {
