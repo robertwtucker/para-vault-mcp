@@ -7,6 +7,7 @@ import {
   dailyNotePath,
   prependToSectionList,
   toVaultRelative,
+  UnsupportedDailyEditError,
   type SectionWriteResult,
 } from "../vault/daily.js";
 import type { VaultConfig } from "../vault/config.js";
@@ -36,7 +37,7 @@ export const captureTool = {
   name: "capture" as const,
   description:
     "Capture an idea, URL, or quick note into today's daily-note Captures section for later processing. " +
-    refusalNote(["too_large", "invalid_encoding", "unreadable", "write_failed"]),
+    refusalNote(["too_large", "invalid_encoding", "unreadable", "unsupported_edit", "write_failed"]),
   inputSchema: captureInputSchema,
   outputSchema: WRITE_TOOL_OUTPUT_SCHEMA,
   async handler(args: z.infer<typeof inputObjectSchema>, vaultPath: string, config: VaultConfig) {
@@ -55,6 +56,14 @@ export const captureTool = {
     try {
       written = await prependToSectionList(vaultPath, date, config.captureSection, line, config);
     } catch (e) {
+      if (e instanceof UnsupportedDailyEditError) {
+        return refusalResult({
+          ok: false as const,
+          reason: "unsupported_edit" as const,
+          message: e.message,
+          path: notePath,
+        });
+      }
       return dailyWriteRefusal(e, notePath);
     }
     const receipt: WriteReceiptSuccess = {

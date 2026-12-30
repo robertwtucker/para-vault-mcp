@@ -257,6 +257,9 @@ export class UnreadableDailyNoteError extends Error {
   }
 }
 
+/** The Captures section has a comment or code block this write cannot place around. */
+export class UnsupportedDailyEditError extends Error {}
+
 async function readForEdit(vaultPath: string, file: string): Promise<string> {
   let bytes: Buffer;
   try {
@@ -333,20 +336,19 @@ function upsertSectionListPrepend(content: string, section: string, entry: strin
   const idx = findSectionHeading(content, section);
   if (idx === -1) return appendNewSection(content, heading, entry, eol);
   const afterHeadingStart = idx + heading.length;
-  const afterHeading = content.slice(afterHeadingStart);
-  const nextHeadingMatch = afterHeading.match(/\n##\s/);
-  const sectionEnd =
-    nextHeadingMatch === null || nextHeadingMatch.index === undefined
-      ? content.length
-      : afterHeadingStart + nextHeadingMatch.index;
+  const sectionEnd = captureSectionEnd(content, afterHeadingStart);
   const body = content.slice(afterHeadingStart, sectionEnd);
 
   const bodyLines = body.split("\n");
+  const headingLine = lineNumberAt(content, idx);
+  const skip = skippedCaptureLines(bodyLines, headingLine);
+
   let firstSubsectionLineIdx = -1;
   let firstBulletLineIdx = -1;
   // Line 0 is the rest of the heading line, so never write there.
   for (let i = 1; i < bodyLines.length; i++) {
-    const l = bodyLines[i]!;
+    if (skip[i]) continue;
+    const l = lineText(bodyLines[i]!);
     if (/^###\s/.test(l)) {
       firstSubsectionLineIdx = i;
       break;
@@ -357,6 +359,7 @@ function upsertSectionListPrepend(content: string, section: string, entry: strin
   }
 
   let insertLineIdx: number;
+  let separateFromText = false;
   if (
     firstBulletLineIdx !== -1 &&
     (firstSubsectionLineIdx === -1 || firstBulletLineIdx < firstSubsectionLineIdx)
@@ -365,24 +368,179 @@ function upsertSectionListPrepend(content: string, section: string, entry: strin
   } else if (firstSubsectionLineIdx !== -1) {
     insertLineIdx = firstSubsectionLineIdx;
   } else {
-    insertLineIdx = 1;
-    while (insertLineIdx < bodyLines.length) {
-      const l = bodyLines[insertLineIdx]!;
-      if (l.trim() === "" || l.trimStart().startsWith("<!--")) {
-        insertLineIdx++;
-      } else {
-        break;
-      }
-    }
+    insertLineIdx = firstCaptureLine(bodyLines, skip);
+    separateFromText = true;
   }
 
-  if (insertLineIdx === bodyLines.length && sectionEnd === content.length) {
+  const insertAt =
+    insertLineIdx < bodyLines.length
+      ? bodyLines
+          .slice(0, insertLineIdx)
+          .reduce((offset, bodyLine) => offset + bodyLine.length + 1, afterHeadingStart)
+      : sectionEnd < content.length
+        ? sectionEnd + 1
+        : content.length;
+  if (insertAt === content.length && !content.endsWith("\n")) {
     return `${content}${eol}${entry}`;
   }
-  const insertAt = bodyLines
-    .slice(0, insertLineIdx)
-    .reduce((offset, bodyLine) => offset + bodyLine.length + 1, afterHeadingStart);
-  return `${content.slice(0, insertAt)}${entry}${eol}${content.slice(insertAt)}`;
+  const nextLine = insertLineIdx < bodyLines.length ? lineText(bodyLines[insertLineIdx]!) : "";
+  const gap = separateFromText && nextLine.trim() !== "" ? eol : "";
+  return `${content.slice(0, insertAt)}${entry}${eol}${gap}${content.slice(insertAt)}`;
+}
+
+function lineText(line: string): string {
+  return line.endsWith("\r") ? line.slice(0, -1) : line;
+}
+
+/** First `\n## ` outside a comment or fence, or the end of the note. */
+function captureSectionEnd(content: string, afterHeadingStart: number): number {
+  let fence: { char: string; length: number } | undefined;
+  let inComment = false;
+  let start = afterHeadingStart;
+  let first = true;
+  while (start < content.length) {
+    const newline = content.indexOf("\n", start);
+    const end = newline === -1 ? content.length : newline + 1;
+    const text = lineText(content.slice(start, newline === -1 ? content.length : newline));
+    if (first) {
+      first = false;
+      start = end;
+      continue;
+    }
+    if (fence) {
+      if (closesFence(text, fence)) fence = undefined;
+      start = end;
+      continue;
+    }
+    if (inComment) {
+      if (text.includes("-->")) inComment = false;
+      start = end;
+      continue;
+    }
+    const opened = openFence(text);
+    if (opened) {
+      fence = opened;
+      start = end;
+      continue;
+    }
+    const commentAt = text.indexOf("<!--");
+    if (commentAt !== -1) {
+      const ownLine = text.trimStart().startsWith("<!--");
+      const closedHere = text.indexOf("-->", commentAt + 4) !== -1;
+      if (ownLine || !closedHere) {
+        if (!closedHere) inComment = true;
+        start = end;
+        continue;
+      }
+    }
+    if (/^##\s/.test(text) && start > afterHeadingStart && content.charAt(start - 1) === "\n") {
+      return start - 1;
+    }
+    start = end;
+  }
+  return content.length;
+}
+
+function lineNumberAt(content: string, index: number): number {
+  let line = 1;
+  for (let i = 0; i < index; i++) {
+    if (content.charAt(i) === "\n") line += 1;
+  }
+  return line;
+}
+
+function openFence(line: string): { char: string; length: number } | undefined {
+  const match = line.match(/^( {0,3})(`{3,}|~{3,})(.*)$/);
+  if (!match) return undefined;
+  const marker = match[2]!;
+  const info = match[3]!;
+  if (marker.startsWith("`") && info.includes("`")) return undefined;
+  return { char: marker.charAt(0), length: marker.length };
+}
+
+function closesFence(line: string, fence: { char: string; length: number }): boolean {
+  const match = line.match(/^( {0,3})(`+|~+)[ \t]*$/);
+  if (!match) return false;
+  const marker = match[2]!;
+  return marker.charAt(0) === fence.char && marker.length >= fence.length;
+}
+
+function skippedCaptureLines(bodyLines: string[], headingLine: number): boolean[] {
+  const skip = bodyLines.map(() => false);
+  let fence: { char: string; length: number; line: number } | undefined;
+  let commentLine: number | undefined;
+  for (let i = 0; i < bodyLines.length; i++) {
+    const text = lineText(bodyLines[i]!);
+    const line = headingLine + i;
+    if (fence) {
+      skip[i] = true;
+      if (closesFence(text, fence)) fence = undefined;
+      continue;
+    }
+    if (commentLine !== undefined) {
+      skip[i] = true;
+      if (text.includes("-->")) commentLine = undefined;
+      continue;
+    }
+    const opened = openFence(text);
+    if (opened) {
+      skip[i] = true;
+      fence = { ...opened, line };
+      continue;
+    }
+    const commentAt = text.indexOf("<!--");
+    if (commentAt === -1) continue;
+    const ownLine = text.trimStart().startsWith("<!--");
+    const closedHere = text.indexOf("-->", commentAt + 4) !== -1;
+    if (!ownLine && !closedHere) {
+      throw new UnsupportedDailyEditError(
+        `Line ${line} has a comment that starts after other text and continues onto the next line. Put the comment on its own line and close it, then retry.`,
+      );
+    }
+    if (!ownLine) continue;
+    skip[i] = true;
+    if (!closedHere) commentLine = line;
+  }
+  if (commentLine !== undefined) {
+    throw new UnsupportedDailyEditError(
+      `Line ${commentLine} starts a comment that is not closed. Close it with \`-->\`, then retry.`,
+    );
+  }
+  if (fence !== undefined) {
+    throw new UnsupportedDailyEditError(
+      `Line ${fence.line} starts a code block that is not closed. Close it with a matching fence, then retry.`,
+    );
+  }
+  return skip;
+}
+
+/** After the heading, or after the comments at the top of the section. */
+function firstCaptureLine(bodyLines: string[], skip: boolean[]): number {
+  let i = 1;
+  while (i < bodyLines.length && lineText(bodyLines[i]!).trim() === "") i += 1;
+  if (i >= bodyLines.length || !skip[i] || !lineText(bodyLines[i]!).trimStart().startsWith("<!--")) {
+    return 1;
+  }
+  while (i < bodyLines.length) {
+    if (skip[i] && lineText(bodyLines[i]!).trimStart().startsWith("<!--")) {
+      i += 1;
+      while (i < bodyLines.length && skip[i] && !openFence(lineText(bodyLines[i]!))) i += 1;
+      continue;
+    }
+    const next = i;
+    let look = i;
+    while (look < bodyLines.length && lineText(bodyLines[look]!).trim() === "") look += 1;
+    if (
+      look < bodyLines.length &&
+      skip[look] &&
+      lineText(bodyLines[look]!).trimStart().startsWith("<!--")
+    ) {
+      i = look;
+      continue;
+    }
+    return next;
+  }
+  return i;
 }
 
 export interface InboxItem {
