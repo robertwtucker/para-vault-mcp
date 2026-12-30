@@ -2,7 +2,7 @@
 
 [![para-vault-mcp MCP server](https://glama.ai/mcp/servers/robertwtucker/para-vault-mcp/badges/score.svg)](https://glama.ai/mcp/servers/robertwtucker/para-vault-mcp)
 
-An [MCP](https://modelcontextprotocol.io) server that exposes a [PARA-method](https://fortelabs.com/blog/para/) [Obsidian](https://obsidian.md) vault as structured tools — so an agent can find your active projects, surface their next actions, and write to your daily note without you copy-pasting markdown.
+An [MCP](https://modelcontextprotocol.io) server that exposes a [PARA-method](https://fortelabs.com/blog/para/) [Obsidian](https://obsidian.md) vault as structured tools — so an agent can find your active projects, surface their next actions, read and edit notes, and write to your daily note without you copy-pasting markdown.
 
 Section names and PARA folder paths are configurable via `_system/PARA-conventions.md`. Defaults match the maintainer's vault; vaults that diverge declare their conventions and continue to work without code changes.
 
@@ -68,7 +68,7 @@ Install the Desktop Extension:
 2. Double-click the file, review the install page, and click **Install**.
 3. Pick your vault folder when prompted. To change it later, use **Configure** on the extension's page.
 4. Open the extension's page (**Settings → Desktop app → Extensions → Manage → PARA Vault**) and turn on **Enabled**. The extension installs disabled.
-5. On the same page, under **Tool permissions**, choose **Always allow** for the tools. If you'd rather confirm each write, set `log_work` and `capture` to **Needs approval**.
+5. On the same page, under **Tool permissions**, choose **Always allow** for the tools. If you'd rather confirm each write, set `log_work`, `capture`, `update_frontmatter`, `edit_section`, and `patch_note` to **Needs approval**.
 
 If you already run this server through `claude_desktop_config.json`, remove that entry first and restart Desktop. Otherwise Claude sees each tool twice and may call the old one.
 
@@ -126,7 +126,7 @@ OBSIDIAN_VAULT_PATH='<exact value from your MCP client config>' \
   npx -y @robertwtucker/para-vault-mcp@latest doctor
 ```
 
-It runs read-only checks (Node version, vault path, conventions file, projects folder, daily-note template, Obsidian Daily Notes settings, inbox), prints a one-line fix under each failure, and exits non-zero if anything fails. Warnings, such as "defaults in use", don't fail the run. Copy the path from the client config rather than retyping it: that value is the one the server will see.
+It runs read-only checks (Node version, vault path, conventions file, projects folder, daily-note template, Obsidian Daily Notes settings, inbox), prints a one-line fix under each failure, and exits non-zero if anything fails. The template check fails a missing `## Captures` or `## Work Log` heading, and it fails a daily-note template that `capture` or `log_work` would refuse: a near miss, two exact headings, or an unclosed comment or code block. Warnings, such as "defaults in use", don't fail the run. Copy the path from the client config rather than retyping it: that value is the one the server will see.
 
 ### From source (contributors)
 
@@ -146,7 +146,7 @@ pnpm run build
 
 ## Skills
 
-The server bundles a vault-agnostic `daily-review` [Agent Skill](https://agentskills.io) in `skills/daily-review/`. It drives the server's five tools and follows your own review steps when you have written them down.
+The server bundles a vault-agnostic `daily-review` [Agent Skill](https://agentskills.io) in `skills/daily-review/`. It drives the server's nine tools and follows your own review steps when you have written them down.
 
 **Over MCP.** The server serves the skill as `skill://daily-review/SKILL.md` through the MCP skills extension (SEP-2640), and its `instructions` point to that URI. In Claude Code (MCP-served skills are in public beta from v2.1.331; Team/Enterprise admins must enable them, and they aren't supported with a custom `ANTHROPIC_BASE_URL`), the skill appears as `/para-vault:daily-review`. The prefix is the key you gave this server in your MCP config. Check your host's docs for its support. A host that lets the model read MCP resources can follow that `instructions` pointer and read `skill://daily-review/SKILL.md`; otherwise, use the plain-files copy below. Clients need not declare any capability.
 
@@ -218,6 +218,20 @@ The defaults below match the maintainer's vault. Vaults with different folder na
 
 - `## Captures` (for `capture`)
 - `## Work Log` (for `log_work`)
+
+### Note headings and refusals
+
+These rules match what the tools do today. A refused call leaves the note unchanged.
+
+1. **Headings.** A heading is one to six `#` marks, a space or tab, and a title, on its own line. Underlined titles are not headings. A heading with no title, such as `##`, ends a section.
+2. **Sections.** A section runs from just after its heading to the next heading of the same or a higher level, or to the end of the note.
+3. **Daily sections.** `capture` and `log_work` need a level-2 heading whose title is exactly the configured name: `Captures` or `Work Log`, or the override in `_system/PARA-conventions.md`. A near miss, such as `## Captures (today)`, is refused with `heading_not_found`. Two exact headings are refused with `duplicate_heading`. If nothing similar is present, they add that section at the end. `capture` prepends. `log_work` appends. When today's note does not exist, both tools refuse a template they cannot write, name the template, and create no daily note. A missing heading is still added.
+4. **Comments and code blocks.** Headings inside a closed comment or fenced code block are ignored. `capture` and `log_work` refuse an unclosed comment or code block, or a comment that starts partway through a line and runs on, with `unsupported_edit`.
+5. **Naming a heading.** In `edit_section`, write `## Log`, or `Log` for level 2. Leading whitespace is ignored. `##Log` is refused.
+6. **One exact match.** `edit_section` matches the title exactly and only once. A missing heading is refused unless `create_if_missing` is true.
+7. **Checked before saving.** New daily-note text cannot leave a comment or code block open. A frontmatter value set by `update_frontmatter` must read back as given. Otherwise the call is refused.
+
+`doctor` uses the same heading and block rules as `capture` and `log_work` when it checks the daily-note template.
 
 **Project frontmatter** referenced by the project tools:
 
