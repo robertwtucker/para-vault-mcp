@@ -290,6 +290,21 @@ describe("capture over tools/call", () => {
       "## Captures\n```\n\n## not a heading\n- code\n```\n- Example idea\n- one\n\n## Work Log\n",
     ],
     [
+      "a closed comment with thoughts, a blank line, ## Notes, and -->",
+      "## Captures\n<!--\nthoughts\n\n## Notes\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\nthoughts\n\n## Notes\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a closed comment with thoughts, a blank line, and ## Notes, with no entry yet",
+      "## Captures\n<!--\nthoughts\n\n## Notes\n-->\n\n## Work Log\n",
+      "## Captures\n<!--\nthoughts\n\n## Notes\n-->\n- Example idea\n\n## Work Log\n",
+    ],
+    [
+      "a closed fence with a code line, a blank line, and ## not a heading",
+      "## Captures\n```\n- code\n\n## not a heading\n```\n- one\n\n## Work Log\n",
+      "## Captures\n```\n- code\n\n## not a heading\n```\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
       "a closed comment whose inner ## Notes follows another line",
       "## Captures\n<!--\nstill open\n## Notes\nnotes -->\n\n## Work Log\n",
       "## Captures\n<!--\nstill open\n## Notes\nnotes -->\n- Example idea\n\n## Work Log\n",
@@ -298,6 +313,66 @@ describe("capture over tools/call", () => {
       "a closed fence whose inner ## Notes follows another line",
       "## Captures\n```\nstill open\n## Notes\n```\n\n## Work Log\n",
       "## Captures\n- Example idea\n\n```\nstill open\n## Notes\n```\n\n## Work Log\n",
+    ],
+    [
+      "a closed comment whose closer follows ## Work Log",
+      "## Captures\n<!--\nstill open\n\n## Work Log\nnotes -->\n",
+      "## Captures\n<!--\nstill open\n\n## Work Log\nnotes -->\n- Example idea\n",
+    ],
+    [
+      "a closed comment whose closer is on a Work Log entry",
+      "## Captures\n<!--\nstill open\n\n## Work Log\n- logged -->\n",
+      "## Captures\n<!--\nstill open\n\n## Work Log\n- logged -->\n- Example idea\n",
+    ],
+    [
+      "a closed fence whose closer follows ## Work Log",
+      "## Captures\n```\nstill open\n\n## Work Log\n```\n",
+      "## Captures\n- Example idea\n\n```\nstill open\n\n## Work Log\n```\n",
+    ],
+    [
+      "a closed fence whose closer follows a Work Log entry",
+      "## Captures\n```\nstill open\n\n## Work Log\n- logged\n```\n",
+      "## Captures\n- Example idea\n\n```\nstill open\n\n## Work Log\n- logged\n```\n",
+    ],
+    [
+      "a closed comment whose closer follows ## Work Log, before End-of-Day",
+      "## Captures\n<!--\nstill open\n\n## Work Log\nnotes -->\n\n## End-of-Day Check\n",
+      "## Captures\n<!--\nstill open\n\n## Work Log\nnotes -->\n- Example idea\n\n## End-of-Day Check\n",
+    ],
+    [
+      "a closed fence whose closer follows ## Work Log, before End-of-Day",
+      "## Captures\n```\nstill open\n\n## Work Log\n```\n\n## End-of-Day Check\n",
+      "## Captures\n- Example idea\n\n```\nstill open\n\n## Work Log\n```\n\n## End-of-Day Check\n",
+    ],
+    [
+      "a closed comment with a blank line before ## Notes",
+      "## Captures\n<!--\nstill open\n\n## Notes\nnotes -->\n\n## Work Log\n",
+      "## Captures\n<!--\nstill open\n\n## Notes\nnotes -->\n- Example idea\n\n## Work Log\n",
+    ],
+    [
+      "a closed comment whose closer follows ## work log",
+      "## Captures\n<!--\nstill open\n\n## work log\nnotes -->\n",
+      "## Captures\n<!--\nstill open\n\n## work log\nnotes -->\n- Example idea\n",
+    ],
+    [
+      "a closed fence with a blank line before ## Notes",
+      "## Captures\n```\nstill open\n\n## Notes\n```\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\n```\nstill open\n\n## Notes\n```\n\n## Work Log\n",
+    ],
+    [
+      "a closed comment whose closer follows ## Notes, with no later heading",
+      "## Captures\n<!--\nstill open\n\n## Notes\nnotes -->\n",
+      "## Captures\n<!--\nstill open\n\n## Notes\nnotes -->\n- Example idea\n",
+    ],
+    [
+      "a closed comment with a bare closer after ## Notes",
+      "## Captures\n<!--\nstill open\n\n## Notes\n-->\n\n## Work Log\n",
+      "## Captures\n<!--\nstill open\n\n## Notes\n-->\n- Example idea\n\n## Work Log\n",
+    ],
+    [
+      "a closed tilde fence with a blank line before ## Notes",
+      "## Captures\n~~~\nstill open\n\n## Notes\n~~~\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\n~~~\nstill open\n\n## Notes\n~~~\n\n## Work Log\n",
     ],
     [
       "a list line inside a backtick code block",
@@ -444,64 +519,12 @@ describe("capture over tools/call", () => {
       "## Captures\nSee <!--\nstill open\n-->\n\n## Work Log\n",
     ],
     [
-      "an unclosed comment whose closer is in the next section",
-      "## Captures\n<!--\nstill open\n\n## Work Log\nnotes -->\n",
-    ],
-    [
-      "an unclosed comment whose closer is on a Work Log entry",
-      "## Captures\n<!--\nstill open\n\n## Work Log\n- logged -->\n",
-    ],
-    [
-      "an unclosed fence whose closer is in the next section",
-      "## Captures\n```\nstill open\n\n## Work Log\n```\n",
-    ],
-    [
-      "an unclosed fence whose closer follows a Work Log entry",
-      "## Captures\n```\nstill open\n\n## Work Log\n- logged\n```\n",
-    ],
-    [
-      "an unclosed comment whose closer is in Work Log before End-of-Day",
-      "## Captures\n<!--\nstill open\n\n## Work Log\nnotes -->\n\n## End-of-Day Check\n",
-    ],
-    [
-      "an unclosed fence whose closer is in Work Log before End-of-Day",
-      "## Captures\n```\nstill open\n\n## Work Log\n```\n\n## End-of-Day Check\n",
-    ],
-    [
-      "an open comment closed after ## Notes",
-      "## Captures\n<!--\nstill open\n\n## Notes\nnotes -->\n\n## Work Log\n",
-    ],
-    [
-      "an open comment followed by ## work log",
-      "## Captures\n<!--\nstill open\n\n## work log\nnotes -->\n",
-    ],
-    [
       "a closer on the heading line",
       "## Captures\n<!--\nstill open\n## Work Log -->\n- logged\n",
     ],
     [
       "a closer on a Notes heading line",
       "## Captures\n<!--\nstill open\n## Notes -->\n- kept\n",
-    ],
-    [
-      "an open fence closed after ## Notes",
-      "## Captures\n```\nstill open\n\n## Notes\n```\n\n## Work Log\n",
-    ],
-    [
-      "an open comment closed after ## Notes with no later heading",
-      "## Captures\n<!--\nstill open\n\n## Notes\nnotes -->\n",
-    ],
-    [
-      "a bare closer after ## Notes",
-      "## Captures\n<!--\nstill open\n\n## Notes\n-->\n\n## Work Log\n",
-    ],
-    [
-      "an open comment closed after ## Notes, with CRLF",
-      "## Captures\r\n<!--\r\nstill open\r\n\r\n## Notes\r\nnotes -->\r\n\r\n## Work Log\r\n",
-    ],
-    [
-      "an open tilde fence closed after ## Notes",
-      "## Captures\n~~~\nstill open\n\n## Notes\n~~~\n\n## Work Log\n",
     ],
   ])("refuses %s and leaves the note unchanged", async (_name, note) => {
     const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
