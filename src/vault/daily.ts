@@ -327,7 +327,8 @@ function upsertSectionListPrepend(content: string, section: string, entry: strin
   const bodyLines = body.split("\n");
   let firstSubsectionLineIdx = -1;
   let firstBulletLineIdx = -1;
-  for (let i = 0; i < bodyLines.length; i++) {
+  // Line 0 is the rest of the heading line, so never write there.
+  for (let i = 1; i < bodyLines.length; i++) {
     const l = bodyLines[i]!;
     if (/^###\s/.test(l)) {
       firstSubsectionLineIdx = i;
