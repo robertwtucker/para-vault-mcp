@@ -305,7 +305,6 @@ async function ensureDailyNoteForWrite(
   vaultPath: string,
   date: Date,
   config: VaultConfig,
-  section: string,
 ): Promise<EnsureDailyNoteResult> {
   const file = dailyNotePath(vaultPath, date, config);
   if (await dailyNotePresent(vaultPath, file)) return { path: file, created: false };
@@ -315,7 +314,7 @@ async function ensureDailyNoteForWrite(
       ? await renderTemplate(vaultPath, date, config)
       : expandTemplatePlaceholders(template, date, dailyNoteTitle(date, config));
   if (template !== undefined) {
-    const problem = dailySectionWriteProblem(content, section);
+    const problem = dailyTemplateWriteProblem(content, config);
     if (problem) throwDailyWriteProblem(problem, config.dailyNoteTemplate);
   }
   await mkdir(path.dirname(file), { recursive: true });
@@ -428,7 +427,7 @@ export async function appendToSection(
 ): Promise<SectionWriteResult> {
   const file = dailyNotePath(vaultPath, date, config);
   return withFileLock(file, async () => {
-    const ensured = await ensureDailyNoteForWrite(vaultPath, date, config, section);
+    const ensured = await ensureDailyNoteForWrite(vaultPath, date, config);
     const content = await readForEdit(vaultPath, file);
     const eol = noteLineEnding(content);
     const entry = withLineEnding(line, content);
@@ -490,7 +489,7 @@ export async function prependToSectionList(
 ): Promise<SectionWriteResult> {
   const file = dailyNotePath(vaultPath, date, config);
   return withFileLock(file, async () => {
-    const ensured = await ensureDailyNoteForWrite(vaultPath, date, config, section);
+    const ensured = await ensureDailyNoteForWrite(vaultPath, date, config);
     const content = await readForEdit(vaultPath, file);
     const eol = noteLineEnding(content);
     const entry = withLineEnding(line, content);
