@@ -10,6 +10,7 @@ import { AjvJsonSchemaValidator } from "@modelcontextprotocol/server/validators/
 import { captureTool } from "../../src/tools/capture.js";
 import { editSectionTool } from "../../src/tools/edit-section.js";
 import { logWorkTool } from "../../src/tools/log-work.js";
+import { nextActionTool } from "../../src/tools/next-action.js";
 import { patchNoteTool } from "../../src/tools/patch-note.js";
 import { readNoteTool } from "../../src/tools/read-note.js";
 import { updateFrontmatterTool } from "../../src/tools/update-frontmatter.js";
@@ -80,6 +81,10 @@ const CALLS = {
     success: { path: NOTE, find: "Implement the thing", replace: "Ship the thing" },
     refusal: { path: MISSING, find: "a", replace: "b" },
   },
+  next_action: {
+    success: { project: "Sample Active" },
+    refusal: { project: "Nope" },
+  },
 } as const;
 
 type ToolName = keyof typeof CALLS;
@@ -100,6 +105,7 @@ const REASONS: {
   update_frontmatter: ReasonsOf<typeof updateFrontmatterTool>;
   edit_section: ReasonsOf<typeof editSectionTool>;
   patch_note: ReasonsOf<typeof patchNoteTool>;
+  next_action: ReasonsOf<typeof nextActionTool>;
 } = {
   capture: { too_large: true, invalid_encoding: true, write_failed: true },
   log_work: { too_large: true, invalid_encoding: true, write_failed: true },
@@ -137,18 +143,32 @@ const REASONS: {
     multiple_matches: true,
     frontmatter_overlap: true,
   },
+  next_action: { not_found: true, multiple_projects: true, unreadable: true },
 };
 type Receipt = Record<string, unknown>;
+interface SchemaBranch {
+  additionalProperties?: unknown;
+  properties: Record<string, Record<string, unknown>>;
+  required: string[];
+}
+
 interface PublishedTool {
   name: string;
   description: string;
   outputSchema: {
-    oneOf: {
-      additionalProperties?: unknown;
-      properties: Record<string, Record<string, unknown>>;
-      required: string[];
-    }[];
+    oneOf?: SchemaBranch[];
+    anyOf?: SchemaBranch[];
   };
+}
+
+function schemaBranches(tool: PublishedTool): SchemaBranch[] {
+  return tool.outputSchema.oneOf ?? tool.outputSchema.anyOf ?? [];
+}
+
+function refusalBranch(tool: PublishedTool): SchemaBranch {
+  const branch = schemaBranches(tool).find((item) => item.properties.reason !== undefined);
+  if (branch === undefined) throw new Error(`${tool.name} publishes no refusal branch`);
+  return branch;
 }
 
 interface Contract {
@@ -192,16 +212,17 @@ describe("receipt contract published by tools/list", () => {
 
   it.each(TOOL_NAMES)("%s returns receipts that match its own schema", (name) => {
     const { success, refusal, accepts } = contract(name);
-    expect(success.ok).toBe(true);
+    if (name === "next_action") expect(success.name).toBe("Sample Active");
+    else expect(success.ok).toBe(true);
     expect(refusal.ok).toBe(false);
     expect(accepts(success)).toBe(true);
     expect(accepts(refusal)).toBe(true);
   });
 
   it.each(TOOL_NAMES)("%s closes neither branch to new fields", (name) => {
-    const { oneOf } = contract(name).tool.outputSchema;
-    expect(oneOf).toHaveLength(2);
-    for (const branch of oneOf) expect(branch.additionalProperties).not.toBe(false);
+    const branches = schemaBranches(contract(name).tool);
+    expect(branches.length).toBeGreaterThanOrEqual(2);
+    for (const branch of branches) expect(branch.additionalProperties).not.toBe(false);
   });
 
   it.each(TOOL_NAMES)("%s accepts a receipt with a field it does not know", (name) => {
@@ -211,7 +232,7 @@ describe("receipt contract published by tools/list", () => {
   });
 
   it.each(TOOL_NAMES)("%s publishes reason as a plain string", (name) => {
-    const { reason } = contract(name).tool.outputSchema.oneOf[1]!.properties;
+    const { reason } = refusalBranch(contract(name).tool).properties;
     expect(reason).toEqual({ type: "string" });
   });
 
@@ -229,16 +250,21 @@ describe("receipt contract published by tools/list", () => {
 
   it.each(TOOL_NAMES)("%s still requires each required field and checks its type", (name) => {
     const { tool, success, refusal, accepts } = contract(name);
-    const [successBranch, refusalBranch] = tool.outputSchema.oneOf;
+    const successBranch = schemaBranches(tool).find((branch) =>
+      branch.required.every((field) => field in success),
+    );
+    const refusalSchemaBranch = refusalBranch(tool);
     for (const [branch, receipt] of [
       [successBranch!, success],
-      [refusalBranch!, refusal],
+      [refusalSchemaBranch, refusal],
     ] as const) {
-      expect(branch.required).toContain("ok");
+      if (name !== "next_action") expect(branch.required).toContain("ok");
       for (const field of branch.required) {
         const { [field]: _omitted, ...without } = receipt;
         expect(accepts(without), `without ${field}`).toBe(false);
-        expect(accepts({ ...receipt, [field]: null }), `null ${field}`).toBe(false);
+        if (!(name === "next_action" && field === "nextAction")) {
+          expect(accepts({ ...receipt, [field]: null }), `null ${field}`).toBe(false);
+        }
       }
     }
     expect(accepts({ ...refusal, limitBytes: "8192" })).toBe(false);
