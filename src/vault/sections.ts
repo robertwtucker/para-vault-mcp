@@ -83,7 +83,7 @@ export function parseHeadingInput(heading: string, level?: number): HeadingParse
   }
 
   const title = heading.trim();
-  if (title.length === 0) {
+  if (hasNoTitleText(title)) {
     return { ok: false, message: "Heading title must be non-empty." };
   }
   return { ok: true, level: level ?? 2, title };
@@ -161,6 +161,11 @@ export function applySectionEdit(raw: string, request: SectionEditRequest): Sect
   if (!located.ok) {
     if (located.reason === "duplicate_heading" || request.createIfMissing !== true) {
       return located;
+    }
+    // Markdown shows `## ##` as an empty heading. One that is already in the
+    // note can be edited, but the tool must not add another.
+    if (hasNoTitleText(spec.title)) {
+      return { ok: false, reason: "invalid_input", message: "Heading title must not be only # marks." };
     }
     const withHeading = appendMissingHeading(raw, spec, eol);
     const created = locateSection(withHeading, spec);
@@ -251,6 +256,10 @@ function parseAtxLine(line: string): { level: number; title: string } | undefine
   const title = normalizeHeadingTitle(match[4]!);
   if (title.length === 0) return undefined;
   return { level: match[2]!.length, title };
+}
+
+function hasNoTitleText(title: string): boolean {
+  return /^[#\s]*$/.test(title);
 }
 
 function normalizeHeadingTitle(raw: string): string {

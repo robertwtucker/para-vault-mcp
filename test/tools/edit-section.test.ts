@@ -446,6 +446,51 @@ describe("edit_section over tools/call", () => {
         expect(edited.note).toBe("## Log\n- one\n- new\n");
       });
     });
+
+    describe("a heading with no title", () => {
+      it.each(["#", "##", "#######", "## ", " ## ", " ##", "##\t", "##\u00a0", "####### #", "", "   "])(
+        "refuses %j and leaves the note unchanged",
+        async (heading) => {
+          for (const note of ["## Log\n- one\n", "## Log\n- one\n\n##\n- two\n", "## Log\n- one\n\n## ##\n- two\n"]) {
+            for (const mode of ["append", "prepend", "replace"]) {
+              for (const args of [{}, { create_if_missing: true }, { level: 3 }, { level: 3, create_if_missing: true }]) {
+                const refused = await edit(note, { heading, mode, ...args });
+                expect(refused.receipt).toMatchObject({ ok: false, reason: "invalid_input" });
+                expect(refused.note).toBe(note);
+              }
+            }
+          }
+        },
+      );
+
+      it.each(["## ##", " ## ##"])("still edits an existing ## ## heading with %j", async (heading) => {
+        for (const args of [{}, { create_if_missing: true }]) {
+          const edited = await edit("## Log\n- one\n\n## ##\n- two\n", { heading, ...args });
+          expect(edited.receipt).toMatchObject({ ok: true, heading: "## ##", createdHeading: false });
+          expect(edited.note).toBe("## Log\n- one\n\n## ##\n- two\n- new\n");
+        }
+      });
+
+      it("refuses ## ## when the note has it twice", async () => {
+        const note = "## ##\n- one\n\n## ##\n- two\n";
+        const refused = await edit(note, { heading: "## ##", create_if_missing: true });
+        expect(refused.receipt).toMatchObject({ ok: false, reason: "duplicate_heading", matchCount: 2 });
+        expect(refused.note).toBe(note);
+      });
+
+      it.each(["## ##", "# #", "## ## #", "# # # #"])("never adds %j", async (heading) => {
+        const note = "## Log\n- one\n";
+        for (const mode of ["append", "prepend", "replace"]) {
+          const missing = await edit(note, { heading, mode });
+          expect(missing.receipt).toMatchObject({ ok: false, reason: "heading_not_found" });
+          expect(missing.note).toBe(note);
+
+          const refused = await edit(note, { heading, mode, create_if_missing: true });
+          expect(refused.receipt).toMatchObject({ ok: false, reason: "invalid_input", path: NOTE });
+          expect(refused.note).toBe(note);
+        }
+      });
+    });
   });
 
   it("refuses duplicate headings and ignores headings that appear only in fences or frontmatter", async () => {
