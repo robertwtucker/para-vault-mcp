@@ -62,6 +62,11 @@ describe("bundled skills", () => {
       "dateErrors",
       "doctor",
       "## Daily review",
+      "instead of writing scripts or shell commands",
+      "write to the vault only when the user says to",
+      "update_frontmatter",
+      "next-action",
+      "No para-vault tool moves or files inbox items",
     ]) {
       expect(text).toContain(needle);
     }
