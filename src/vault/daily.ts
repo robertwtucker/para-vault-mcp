@@ -452,7 +452,8 @@ function captureSectionEnd(content: string, afterHeadingStart: number): number {
 }
 
 /**
- * A `## ` line stays inside an open block only when that block closes before the next heading.
+ * A `## ` line stays inside an open block when that block later closes.
+ * The scan stays inside past every inner `## ` line until the real closer.
  * A blank line anywhere inside the block does not end it. A comment closes at `-->`, even when other text is on that line.
  * A closer written on the heading line does not keep that heading inside the comment.
  */
@@ -466,11 +467,11 @@ function headingStaysInsideBlock(
   const headingEnd = content.indexOf("\n", headingStart);
   const heading = lineText(content.slice(headingStart, headingEnd === -1 ? content.length : headingEnd));
   if (inComment && heading.includes("-->")) return false;
-  return blockClosesBeforeNextHeading(content, from, fence, inComment);
+  return blockCloses(content, from, fence, inComment);
 }
 
-/** True when the open block closes before another `## ` line. Blank lines stay inside the block. */
-function blockClosesBeforeNextHeading(
+/** True when the open block closes. Inner `## ` lines and blank lines stay inside the block. */
+function blockCloses(
   content: string,
   from: number,
   fence: { char: string; length: number } | undefined,
@@ -487,7 +488,6 @@ function blockClosesBeforeNextHeading(
     } else if (commentOpen && text.includes("-->")) {
       return true;
     }
-    if (/^##\s/.test(text)) return false;
     start = newline === -1 ? content.length : newline + 1;
   }
   return false;

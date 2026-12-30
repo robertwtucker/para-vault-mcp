@@ -305,6 +305,26 @@ describe("capture over tools/call", () => {
       "## Captures\n```\n- code\n\n## not a heading\n```\n- Example idea\n- one\n\n## Work Log\n",
     ],
     [
+      "a closed comment with two inner ## lines after a blank line",
+      "## Captures\n<!--\nthoughts\n\n## Notes\n## Also notes\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\nthoughts\n\n## Notes\n## Also notes\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a closed comment with two inner ## lines and no blank line before them",
+      "## Captures\n<!--\nthoughts\n## Notes\n## Also notes\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\nthoughts\n## Notes\n## Also notes\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a closed comment with a blank line only between two inner ## lines",
+      "## Captures\n<!--\nthoughts\n## Notes\n\n## Also notes\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\nthoughts\n## Notes\n\n## Also notes\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a closed fence with two inner ## lines after a blank line",
+      "## Captures\n```\n- code\n\n## not a heading\n## also not\n```\n- one\n\n## Work Log\n",
+      "## Captures\n```\n- code\n\n## not a heading\n## also not\n```\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
       "a closed comment whose inner ## Notes follows another line",
       "## Captures\n<!--\nstill open\n## Notes\nnotes -->\n\n## Work Log\n",
       "## Captures\n<!--\nstill open\n## Notes\nnotes -->\n- Example idea\n\n## Work Log\n",
