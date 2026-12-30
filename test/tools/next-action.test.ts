@@ -66,8 +66,8 @@ function parseJson(result: ToolCallResult): unknown {
 function caseSensitiveFilesystem(): boolean {
   const probe = mkdtempSync(path.join(tmpdir(), "next-action-case-"));
   try {
-    mkdirSync(path.join(probe, "CaseProbe"));
-    mkdirSync(path.join(probe, "caseprobe"));
+    mkdirSync(path.join(probe, "CaseProbe"), { recursive: true });
+    mkdirSync(path.join(probe, "caseprobe"), { recursive: true });
     const names = readdirSync(probe);
     return names.includes("CaseProbe") && names.includes("caseprobe");
   } finally {
