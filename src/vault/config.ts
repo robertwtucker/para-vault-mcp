@@ -47,6 +47,12 @@ const FRONTMATTER_KEY_MAP: Record<string, keyof VaultConfig> = {
   "projects-folder": "projectsFolder",
 };
 
+const IGNORED_KEYS = new Set(["created", "updated"]);
+const SECTION_NAME_KEYS = {
+  "capture-section": "captureSection",
+  "work-log-section": "workLogSection",
+} as const;
+
 export type ConfigInspection =
   | { source: "file"; config: VaultConfig }
   | { source: "defaults"; config: VaultConfig }
@@ -81,8 +87,30 @@ export async function inspectVaultConfig(vaultPath: string): Promise<ConfigInspe
       error: `Failed to parse ${CONFIG_RELATIVE_PATH} frontmatter: ${error}`,
     };
   }
+  for (const key of Object.keys(data)) {
+    if (!Object.hasOwn(FRONTMATTER_KEY_MAP, key) && !IGNORED_KEYS.has(key)) {
+      return {
+        source: "error",
+        reason: "invalid",
+        error: `Unknown key \`${key}\` in ${CONFIG_RELATIVE_PATH}`,
+      };
+    }
+  }
   const merged: VaultConfig = { ...DEFAULT_CONFIG };
+  for (const [fmKey, configKey] of Object.entries(SECTION_NAME_KEYS)) {
+    if (!Object.hasOwn(data, fmKey)) continue;
+    const name = sectionName(data[fmKey]);
+    if (name === undefined) {
+      return {
+        source: "error",
+        reason: "invalid",
+        error: `\`${fmKey}\` in \`${CONFIG_RELATIVE_PATH}\` must be a non-empty name that does not start with \`#\` and does not contain a line break or a tab.`,
+      };
+    }
+    merged[configKey] = name;
+  }
   for (const [fmKey, configKey] of Object.entries(FRONTMATTER_KEY_MAP)) {
+    if (Object.hasOwn(SECTION_NAME_KEYS, fmKey)) continue;
     const value = data[fmKey];
     if (typeof value === "string" && value.trim().length > 0) {
       merged[configKey] = value.trim();
@@ -107,6 +135,13 @@ export async function loadVaultConfig(vaultPath: string): Promise<VaultConfig> {
   const result = await inspectVaultConfig(vaultPath);
   if (result.source === "error") throw new Error(result.error);
   return applyDailyNoteSettings(vaultPath, result.config);
+}
+
+function sectionName(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const name = value.replace(/^ +| +$/g, "");
+  if (name.length === 0 || name.startsWith("#") || /[\n\r\t]/.test(name)) return undefined;
+  return name;
 }
 
 function assertContainedFolder(

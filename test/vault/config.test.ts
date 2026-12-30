@@ -76,14 +76,85 @@ describe("loadVaultConfig", () => {
     await expect(loadVaultConfig(vault.path)).rejects.toThrow(/Failed to parse .* frontmatter/);
   });
 
-  it("ignores unknown frontmatter keys without error", async () => {
+  it("allows created and updated and ignores them", async () => {
+    mkdirSync(path.join(vault.path, "_system"), { recursive: true });
+    writeFileSync(
+      path.join(vault.path, "_system/PARA-conventions.md"),
+      `---\ncapture-section: Inbox\ncreated: 2026-12-01\nupdated: 2026-12-02\n---\n`,
+    );
+    const config = await loadVaultConfig(vault.path);
+    expect(config.captureSection).toBe("Inbox");
+    expect(config.workLogSection).toBe(DEFAULT_CONFIG.workLogSection);
+  });
+
+  it("rejects an unknown frontmatter key and names the key", async () => {
     mkdirSync(path.join(vault.path, "_system"), { recursive: true });
     writeFileSync(
       path.join(vault.path, "_system/PARA-conventions.md"),
       `---\ncapture-section: Inbox\nfuture-key: whatever\n---\n`,
     );
+    await expect(loadVaultConfig(vault.path)).rejects.toThrow(/future-key/);
+  });
+
+  it("trims spaces around capture-section and work-log-section", async () => {
+    mkdirSync(path.join(vault.path, "_system"), { recursive: true });
+    writeFileSync(
+      path.join(vault.path, "_system/PARA-conventions.md"),
+      `---\ncapture-section: "  Inbox  "\nwork-log-section: "  Done  "\n---\n`,
+    );
     const config = await loadVaultConfig(vault.path);
     expect(config.captureSection).toBe("Inbox");
+    expect(config.workLogSection).toBe("Done");
+  });
+
+  it("accepts a # later in capture-section and work-log-section", async () => {
+    mkdirSync(path.join(vault.path, "_system"), { recursive: true });
+    writeFileSync(
+      path.join(vault.path, "_system/PARA-conventions.md"),
+      `---\ncapture-section: "Inbox #1"\nwork-log-section: "Done #today"\n---\n`,
+    );
+    const config = await loadVaultConfig(vault.path);
+    expect(config.captureSection).toBe("Inbox #1");
+    expect(config.workLogSection).toBe("Done #today");
+  });
+
+  it.each([
+    ["empty string", '""'],
+    ["only spaces", '"   "'],
+    ["only a tab", '"\\t"'],
+    ["a name that starts with #", '"#Log"'],
+    ["a name that contains a line break", '"Work\\nLog"'],
+    ["a name that contains a tab", '"Work\\tLog"'],
+    ["a number", "1"],
+    ["a list", "[Work Log]"],
+    ["null", "null"],
+    ["true", "true"],
+  ] as const)("rejects work-log-section when it is %s", async (_label, yamlValue) => {
+    mkdirSync(path.join(vault.path, "_system"), { recursive: true });
+    writeFileSync(
+      path.join(vault.path, "_system/PARA-conventions.md"),
+      `---\nwork-log-section: ${yamlValue}\n---\n`,
+    );
+    await expect(loadVaultConfig(vault.path)).rejects.toThrow(
+      /`work-log-section` in `_system\/PARA-conventions.md` must be a non-empty name that does not start with `#` and does not contain a line break or a tab/,
+    );
+  });
+
+  it.each([
+    ["empty string", '""'],
+    ["only spaces", '"   "'],
+    ["a name that starts with #", '"#Inbox"'],
+    ["a number", "2"],
+    ["true", "true"],
+  ] as const)("rejects capture-section when it is %s", async (_label, yamlValue) => {
+    mkdirSync(path.join(vault.path, "_system"), { recursive: true });
+    writeFileSync(
+      path.join(vault.path, "_system/PARA-conventions.md"),
+      `---\ncapture-section: ${yamlValue}\n---\n`,
+    );
+    await expect(loadVaultConfig(vault.path)).rejects.toThrow(
+      /`capture-section` in `_system\/PARA-conventions.md` must be a non-empty name that does not start with `#` and does not contain a line break or a tab/,
+    );
   });
 });
 
@@ -122,6 +193,22 @@ describe("inspectVaultConfig", () => {
     writeConventions(`---\nprojects-folder: ../outside\n---\n`);
     const result = await inspectVaultConfig(vault.path);
     expect(result.source === "error" && result.error).toMatch(/resolves outside vault root/);
+  });
+
+  it("reports a spaces-only work-log-section as an error", async () => {
+    writeConventions(`---\nwork-log-section: "   "\n---\n`);
+    const result = await inspectVaultConfig(vault.path);
+    expect(result.source).toBe("error");
+    expect(result.source === "error" && result.error).toMatch(
+      /`work-log-section` in `_system\/PARA-conventions.md` must be a non-empty name/,
+    );
+  });
+
+  it("reports an unknown key as an error that names the key", async () => {
+    writeConventions(`---\nnot-a-conventions-key: Inbox\n---\n`);
+    const result = await inspectVaultConfig(vault.path);
+    expect(result.source).toBe("error");
+    expect(result.source === "error" && result.error).toMatch(/not-a-conventions-key/);
   });
 
   it("treats _system being a file (ENOTDIR) as absent", async () => {
