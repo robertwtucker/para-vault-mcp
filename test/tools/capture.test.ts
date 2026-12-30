@@ -149,6 +149,33 @@ describe("capture over tools/call", () => {
     },
   );
 
+  it.each(["two\n  - detail", "two\r\n  - detail"])(
+    "writes %j with LF in an LF note, and returns the line it wrote",
+    async (content) => {
+      const { receipt, text } = await captureTo("## Captures\n- one\n", content);
+      expect(text).toBe("## Captures\n- two\n  - detail\n- one\n");
+      expect(text.includes("\r")).toBe(false);
+      const line = "- two\n  - detail";
+      expect(receipt).toMatchObject({ line, bytes: Buffer.byteLength(line) });
+    },
+  );
+
+  it("keeps a mixed note's write when content has CRLF", async () => {
+    const crlfFirst = await captureTo("# Day\r\n## Captures\n- one\n\r\n## Work Log\n", "two\r\n  - detail");
+    expect(crlfFirst.text).toBe("# Day\r\n## Captures\n- two\r\n  - detail\r\n- one\n\r\n## Work Log\n");
+    expect(crlfFirst.receipt).toMatchObject({
+      line: "- two\r\n  - detail",
+      bytes: Buffer.byteLength("- two\r\n  - detail"),
+    });
+
+    const lfFirst = await captureTo("# Day\n## Captures\r\n- one\r\n\r\n## Work Log\r\n", "two\r\n  - detail");
+    expect(lfFirst.text).toBe("# Day\n## Captures\r\n- two\r\n  - detail\n- one\r\n\r\n## Work Log\r\n");
+    expect(lfFirst.receipt).toMatchObject({
+      line: "- two\r\n  - detail",
+      bytes: Buffer.byteLength("- two\r\n  - detail"),
+    });
+  });
+
   it("keeps a closing-mark Captures heading whole", async () => {
     const before = "## Captures ##\n\n## Work Log\n";
     const after = "## Captures ##\n- one\n\n## Work Log\n";
