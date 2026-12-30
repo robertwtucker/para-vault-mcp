@@ -667,6 +667,12 @@ describe("findSectionHeading", () => {
     expect(findSectionHeading("```\n## Work Log\n```\n", "Work Log")).toBe(-1);
   });
 
+  it("finds a name that ends in a closing-mark hash only in the written form", () => {
+    expect(findSectionHeading("## Log # #\n", "Log #")).toBe(0);
+    expect(findSectionHeading("## Log #\n", "Log #")).toBe(-1);
+    expect(findSectionHeading("## Inbox #1\n", "Inbox #1")).toBe(0);
+  });
+
   it("backs hasSectionHeading", () => {
     expect(hasSectionHeading(note, "Captures")).toBe(true);
     expect(hasSectionHeading(note, "End-of-Day Check")).toBe(false);
