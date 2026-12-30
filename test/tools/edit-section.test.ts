@@ -415,6 +415,37 @@ describe("edit_section over tools/call", () => {
         }
       });
     });
+
+    describe("a missing title that ends in #", () => {
+      it.each(["append", "prepend", "replace"])("%s adds it, and later calls edit it", async (mode) => {
+        const added = await edit("## Log\n- one\n", { heading: "Log #", mode, create_if_missing: true });
+        expect(added.receipt).toMatchObject({ ok: true, heading: "## Log # #", createdHeading: true });
+        expect(added.note).toBe("## Log\n- one\n## Log # #\n- new\n");
+
+        for (const heading of ["Log #", "## Log # #"]) {
+          const again = await edit(added.note, { heading, content: "- two", create_if_missing: true });
+          expect(again.receipt).toMatchObject({ ok: true, heading: "## Log # #", createdHeading: false });
+          expect(again.note).toBe("## Log\n- one\n## Log # #\n- new\n- two\n");
+        }
+      });
+
+      it.each([
+        [{ heading: "Log #", level: 3 }, "### Log # #"],
+        [{ heading: "Log ##" }, "## Log ## #"],
+        [{ heading: "## Log # #" }, "## Log # #"],
+        [{ heading: "C#" }, "## C#"],
+      ])("adds %j as %j", async (args, line) => {
+        const added = await edit("## Log\n- one\n", { ...args, create_if_missing: true });
+        expect(added.receipt).toMatchObject({ ok: true, heading: line, createdHeading: true });
+        expect(added.note).toBe(`## Log\n- one\n${line}\n- new\n`);
+      });
+
+      it("reads one closing mark after # marks as no part of the title", async () => {
+        const edited = await edit("## Log\n- one\n", { heading: "## Log #", create_if_missing: true });
+        expect(edited.receipt).toMatchObject({ ok: true, heading: "## Log", createdHeading: false });
+        expect(edited.note).toBe("## Log\n- one\n- new\n");
+      });
+    });
   });
 
   it("refuses duplicate headings and ignores headings that appear only in fences or frontmatter", async () => {

@@ -215,7 +215,7 @@ function sectionTextEnd(raw: string, section: LocatedSection): number {
 }
 
 function appendMissingHeading(raw: string, spec: HeadingSpec, eol: string): string {
-  const headingLine = `${"#".repeat(spec.level)} ${spec.title}`;
+  const headingLine = formatHeading(spec);
   if (raw.length === 0) return `${headingLine}${eol}`;
   if (endsWithBreak(raw)) return `${raw}${headingLine}${eol}`;
   return `${raw}${eol}${headingLine}${eol}`;
