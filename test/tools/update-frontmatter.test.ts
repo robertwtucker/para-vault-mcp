@@ -511,6 +511,163 @@ describe("update_frontmatter over tools/call", () => {
     await close();
   });
 
+  const PROJECT = "1-Projects/Example Project/_project.md";
+  const PROJECT_NOTE = "---\nstatus: active\n---\nBody\n";
+
+  async function readNoteFrontmatter(
+    request: (method: string, params?: unknown) => Promise<JsonRpcResult>,
+    rel: string,
+  ) {
+    const read = await request("tools/call", {
+      name: "read_note",
+      arguments: { path: rel },
+    });
+    expect(read.result?.isError).toBeFalsy();
+    return (read.result?.structuredContent as { frontmatter: Record<string, unknown> }).frontmatter;
+  }
+
+  it.each([
+    ["a nested list of lists", { k: [["a", "b"], ["c"]] }],
+    ["an empty nested list", { k: [[]] }],
+    ["an empty nested object", { k: [{}] }],
+    ["a hex-looking string", { k: "0x10" }],
+    ["an octal-looking string", { k: "0o17" }],
+    ["the string .inf", { k: ".inf" }],
+    ["the string .nan", { k: ".nan" }],
+    ["a hex-looking key name", { "0x10": "v" }],
+    ["the key name .inf", { ".inf": "v" }],
+    ["a key name whose quotes are part of the name", { '"q"': "v" }],
+    ["a nested hex-looking key name", { k: { "0x10": "v" } }],
+  ])("refuses %s when it does not read back as given and leaves the note unchanged", async (_name, set) => {
+    vault = makeTmpVault();
+    const file = path.join(vault.path, PROJECT);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, PROJECT_NOTE);
+    const { request, close } = await connectClient(vault.path);
+
+    const res = await request("tools/call", {
+      name: "update_frontmatter",
+      arguments: { path: PROJECT, set },
+    });
+    const receipt = receiptOf(res);
+    expect(res.result?.isError).toBe(true);
+    expect(receipt).toMatchObject({
+      ok: false,
+      reason: "unsupported_edit",
+      path: PROJECT,
+    });
+    if (receipt.ok) return;
+    const key = Object.keys(set)[0]!;
+    expect(receipt.message.includes(key) || receipt.message.includes(JSON.stringify(key))).toBe(
+      true,
+    );
+    expect(receipt.message).toContain("left unchanged");
+    expect(JSON.stringify(res.result)).not.toContain(vault.path);
+    expect(readFileSync(file, "utf8")).toBe(PROJECT_NOTE);
+    const frontmatter = await readNoteFrontmatter(request, PROJECT);
+    expect(frontmatter).toEqual({ status: "active" });
+    await close();
+  });
+
+  it("never returns ok when a set key is missing or different after the edit", async () => {
+    vault = makeTmpVault();
+    const file = path.join(vault.path, PROJECT);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, PROJECT_NOTE);
+    const { request, close } = await connectClient(vault.path);
+    const sets: Record<string, unknown>[] = [
+      { k: [["a", "b"], ["c"]] },
+      { k: [[]] },
+      { k: [{}] },
+      { k: "0x10" },
+      { k: "0o17" },
+      { k: ".inf" },
+      { k: ".nan" },
+      { "0x10": "v" },
+      { ".inf": "v" },
+      { '"q"': "v" },
+      { k: { "0x10": "v" } },
+      { status: "waiting" },
+      { status: "active" },
+    ];
+    for (const set of sets) {
+      writeFileSync(file, PROJECT_NOTE);
+      const res = await request("tools/call", {
+        name: "update_frontmatter",
+        arguments: { path: PROJECT, set },
+      });
+      const receipt = receiptOf(res);
+      const frontmatter = await readNoteFrontmatter(request, PROJECT);
+      const missingOrDifferent = Object.entries(set).some(
+        ([key, value]) =>
+          !Object.hasOwn(frontmatter, key) ||
+          JSON.stringify(frontmatter[key]) !== JSON.stringify(value),
+      );
+      if (missingOrDifferent) {
+        expect(receipt).toMatchObject({ ok: false, reason: "unsupported_edit" });
+        expect(res.result?.isError).toBe(true);
+        expect(readFileSync(file, "utf8")).toBe(PROJECT_NOTE);
+      } else {
+        expect(receipt.ok).toBe(true);
+      }
+    }
+    await close();
+  });
+
+  it("still succeeds when a key is set to the value it already has", async () => {
+    vault = makeTmpVault();
+    const file = path.join(vault.path, PROJECT);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, PROJECT_NOTE);
+    const { request, close } = await connectClient(vault.path);
+    const res = await request("tools/call", {
+      name: "update_frontmatter",
+      arguments: { path: PROJECT, set: { status: "active" } },
+    });
+    expect(res.result?.isError).toBeFalsy();
+    expect(receiptOf(res)).toMatchObject({ ok: true, path: PROJECT });
+    expect(readFileSync(file, "utf8")).toBe(PROJECT_NOTE);
+    expect(await readNoteFrontmatter(request, PROJECT)).toEqual({ status: "active" });
+    await close();
+  });
+
+  it("still succeeds for a supported value that reads back as given", async () => {
+    vault = makeTmpVault();
+    const file = path.join(vault.path, PROJECT);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, PROJECT_NOTE);
+    const { request, close } = await connectClient(vault.path);
+    const res = await request("tools/call", {
+      name: "update_frontmatter",
+      arguments: { path: PROJECT, set: { status: "waiting" } },
+    });
+    expect(res.result?.isError).toBeFalsy();
+    expect(receiptOf(res)).toMatchObject({
+      ok: true,
+      path: PROJECT,
+      changedKeys: ["status"],
+    });
+    expect(readFileSync(file, "utf8")).toBe("---\nstatus: waiting\n---\nBody\n");
+    expect(await readNoteFrontmatter(request, PROJECT)).toEqual({ status: "waiting" });
+    await close();
+  });
+
+  it("keeps untouched keys, comments, and the body byte-identical when a supported set succeeds", async () => {
+    vault = makeTmpVault();
+    const rel = "rich.md";
+    writeFileSync(path.join(vault.path, rel), RICH);
+    const { request, close } = await connectClient(vault.path);
+    const res = await request("tools/call", {
+      name: "update_frontmatter",
+      arguments: { path: rel, set: { status: "waiting" } },
+    });
+    expect(receiptOf(res).ok).toBe(true);
+    expect(readFileSync(path.join(vault.path, rel), "utf8")).toBe(
+      RICH.replace("status: active # keep going", "status: waiting # keep going"),
+    );
+    await close();
+  });
+
   it("advertises a write tool with destructiveHint and outputSchema", async () => {
     vault = makeTmpVault();
     const { request, close } = await connectClient(vault.path);
