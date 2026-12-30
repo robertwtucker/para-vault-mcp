@@ -388,11 +388,27 @@ function upsertSectionAppend(content: string, section: string, entry: string, eo
   const located = requireDailySection(content, section);
   if (located === "missing") return appendNewSection(content, heading, entry, eol);
   const sectionEnd = located.bodyEnd;
-  const before = content.slice(0, sectionEnd).replace(/\s*$/, "");
+  const sectionText = content.slice(0, sectionEnd);
+  const before = sectionText.slice(0, lastContentEnd(sectionText));
   // Reuse the note's own breaks, because one note can mix LF and CRLF.
   const gap = content.slice(before.length, sectionEnd);
   const [, lastLineBreak = eol, blankLines = ""] = gap.match(/^[^\n]*?(\r?\n)([^]*)$/) ?? [];
   return `${before}${lastLineBreak}${entry}${eol}${blankLines || eol}${content.slice(sectionEnd)}`;
+}
+
+function lastContentEnd(section: string): number {
+  let end = 0;
+  let start = 0;
+  while (start <= section.length) {
+    const newline = section.indexOf("\n", start);
+    const lineEnd = newline === -1 ? section.length : newline;
+    let textEnd = lineEnd;
+    if (textEnd > start && section.charAt(textEnd - 1) === "\r") textEnd -= 1;
+    if (/[^ \t]/.test(section.slice(start, textEnd))) end = textEnd;
+    if (newline === -1) break;
+    start = newline + 1;
+  }
+  return end;
 }
 
 export async function prependToSectionList(

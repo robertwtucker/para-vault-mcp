@@ -104,20 +104,35 @@ describe("log_work line endings over tools/call", () => {
     [
       "trailing spaces before several blank lines",
       "## Work Log\n- one  \n\n\n## Notes\n",
-      "## Work Log\n- one\n- two\n\n\n## Notes\n",
+      "## Work Log\n- one  \n- two\n\n\n## Notes\n",
     ],
     [
       "a line separator before several blank lines",
       "## Work Log\n- one\u2028\n\n\n## Notes\n",
-      "## Work Log\n- one\n- two\n\n\n## Notes\n",
+      "## Work Log\n- one\u2028\n- two\n\n\n## Notes\n",
     ],
     ["an empty section with several blank lines", "## Work Log\n\n\n## Notes\n", "## Work Log\n- two\n\n\n## Notes\n"],
     ["several blank lines at the end of the note", "## Work Log\n- one\n\n\n", "## Work Log\n- one\n- two\n\n\n"],
     ["an empty section", "## Work Log\n\n## Notes\n", "## Work Log\n- two\n\n## Notes\n"],
+    [
+      "an empty checkbox with a trailing space",
+      "## Work Log\n- [ ] \n\n## Notes\n",
+      "## Work Log\n- [ ] \n- two\n\n## Notes\n",
+    ],
+    ["an empty list mark with a trailing space", "## Work Log\n- \n\n## Notes\n", "## Work Log\n- \n- two\n\n## Notes\n"],
+    [
+      "an empty section whose heading ends in a space",
+      "## Work Log \n\n## Notes\n",
+      "## Work Log \n- two\n\n## Notes\n",
+    ],
     ["the last section", "## Work Log\n- one\n", "## Work Log\n- one\n- two\n\n"],
     ["the last section, with a blank line after it", "## Work Log\n- one\n\n", "## Work Log\n- one\n- two\n\n"],
     ["no final line break", "# Day\n## Work Log\n- one", "# Day\n## Work Log\n- one\n- two\n\n"],
-    ["trailing spaces and no final line break", "# Day\n## Work Log\n- one  ", "# Day\n## Work Log\n- one\n- two\n\n"],
+    [
+      "trailing spaces and no final line break",
+      "# Day\n## Work Log\n- one  ",
+      "# Day\n## Work Log\n- one  \n- two\n\n",
+    ],
     ["no Work Log section", "# Day\n", "# Day\n\n## Work Log\n- two\n"],
     ["no Work Log section and no final line break", "# Day\ntext", "# Day\ntext\n\n## Work Log\n- two\n"],
   ])("keeps blank lines and the note's line ending: %s", async (_name, before, after) => {
