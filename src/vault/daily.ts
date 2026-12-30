@@ -368,14 +368,21 @@ export async function appendToSection(
     const ensured = await ensureDailyNote(vaultPath, date, config);
     const content = await readForEdit(vaultPath, file);
     const eol = noteLineEnding(content);
-    const entry = withLineEnding(line, eol);
+    const entry = withLineEnding(line, content);
     await atomicWrite(file, upsertSectionAppend(content, section, entry, eol));
     return { path: file, createdDailyNote: ensured.created, line: entry };
   });
 }
 
-function withLineEnding(line: string, eol: string): string {
-  return eol === "\r\n" ? line.replace(/\r?\n/g, eol) : line;
+function withLineEnding(line: string, note: string): string {
+  const eol = noteLineEnding(note);
+  // A mixed note keeps the break the caller sent when its first line ends in LF.
+  if (eol === "\n" && hasMixedLineEndings(note)) return line;
+  return line.replace(/\r?\n/g, eol);
+}
+
+function hasMixedLineEndings(note: string): boolean {
+  return note.includes("\r\n") && note.replaceAll("\r\n", "").includes("\n");
 }
 
 function appendNewSection(content: string, heading: string, entry: string, eol: string): string {
@@ -423,7 +430,7 @@ export async function prependToSectionList(
     const ensured = await ensureDailyNote(vaultPath, date, config);
     const content = await readForEdit(vaultPath, file);
     const eol = noteLineEnding(content);
-    const entry = withLineEnding(line, eol);
+    const entry = withLineEnding(line, content);
     await atomicWrite(file, upsertSectionListPrepend(content, section, entry, eol));
     return { path: file, createdDailyNote: ensured.created, line: entry };
   });

@@ -164,4 +164,31 @@ describe("log_work line endings over tools/call", () => {
       expect(receipt).toMatchObject({ line, bytes: Buffer.byteLength(line) });
     },
   );
+
+  it.each(["two\n  - detail", "two\r\n  - detail"])(
+    "writes %j with LF in an LF note, and returns the line it wrote",
+    async (content) => {
+      const { receipt, text } = await logTo("## Work Log\n- one\n\n## Notes\n", content);
+      expect(text).toBe("## Work Log\n- one\n- two\n  - detail\n\n## Notes\n");
+      expect(text.includes("\r")).toBe(false);
+      const line = "- two\n  - detail";
+      expect(receipt).toMatchObject({ line, bytes: Buffer.byteLength(line) });
+    },
+  );
+
+  it("keeps a mixed note's write when content has CRLF", async () => {
+    const crlfFirst = await logTo("# Day\r\n## Work Log\r\n- one\n\r\n## Notes\n", "two\r\n  - detail");
+    expect(crlfFirst.text).toBe("# Day\r\n## Work Log\r\n- one\n- two\r\n  - detail\r\n\r\n## Notes\n");
+    expect(crlfFirst.receipt).toMatchObject({
+      line: "- two\r\n  - detail",
+      bytes: Buffer.byteLength("- two\r\n  - detail"),
+    });
+
+    const lfFirst = await logTo("# Day\n## Work Log\n- one\r\n\n## Notes\r\n", "two\r\n  - detail");
+    expect(lfFirst.text).toBe("# Day\n## Work Log\n- one\r\n- two\r\n  - detail\n\n## Notes\r\n");
+    expect(lfFirst.receipt).toMatchObject({
+      line: "- two\r\n  - detail",
+      bytes: Buffer.byteLength("- two\r\n  - detail"),
+    });
+  });
 });
