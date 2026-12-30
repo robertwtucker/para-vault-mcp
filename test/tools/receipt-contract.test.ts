@@ -219,6 +219,13 @@ describe("receipt contract published by tools/list", () => {
     expect(accepts(refusal)).toBe(true);
   });
 
+  it("next_action list success matches its own schema", async () => {
+    const listed = (await client.request("tools/call", { name: "next_action", arguments: {} }))
+      .result?.structuredContent as Receipt;
+    expect(Array.isArray(listed.projects)).toBe(true);
+    expect(contract("next_action").accepts(listed)).toBe(true);
+  });
+
   it.each(TOOL_NAMES)("%s closes neither branch to new fields", (name) => {
     const branches = schemaBranches(contract(name).tool);
     expect(branches.length).toBeGreaterThanOrEqual(2);

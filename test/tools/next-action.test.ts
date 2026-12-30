@@ -63,12 +63,19 @@ function parseJson(result: ToolCallResult): unknown {
   return JSON.parse(textOf(result));
 }
 
-function caseSensitiveProjects(vault: string): boolean {
-  mkdirSync(path.join(vault, "1-Projects", "CaseProbe"), { recursive: true });
-  mkdirSync(path.join(vault, "1-Projects", "caseprobe"), { recursive: true });
-  const names = readdirSync(path.join(vault, "1-Projects"));
-  return names.includes("CaseProbe") && names.includes("caseprobe");
+function caseSensitiveFilesystem(): boolean {
+  const probe = mkdtempSync(path.join(tmpdir(), "next-action-case-"));
+  try {
+    mkdirSync(path.join(probe, "CaseProbe"));
+    mkdirSync(path.join(probe, "caseprobe"));
+    const names = readdirSync(probe);
+    return names.includes("CaseProbe") && names.includes("caseprobe");
+  } finally {
+    rmSync(probe, { recursive: true, force: true });
+  }
 }
+
+const caseInsensitiveFs = !caseSensitiveFilesystem();
 
 describe("next_action over tools/call", () => {
   let vault: { path: string; cleanup: () => void } | undefined;
@@ -81,17 +88,19 @@ describe("next_action over tools/call", () => {
     vault = makeTmpVault();
     const result = await callNextAction(vault.path, { project: "Sample Active" });
     expect(result.isError).not.toBe(true);
-    expect(parseJson(result)).toEqual({
+    expect(result.structuredContent).toEqual({
       name: "Sample Active",
       nextAction: "Write the failing test",
     });
+    expect(parseJson(result)).toEqual(result.structuredContent);
   });
 
   it("returns next actions for every project when no project name is provided", async () => {
     vault = makeTmpVault();
     const result = await callNextAction(vault.path);
     expect(result.isError).not.toBe(true);
-    const parsed = parseJson(result) as { projects: { name: string }[] };
+    expect(result.structuredContent).toEqual(parseJson(result));
+    const parsed = result.structuredContent as { projects: { name: string }[] };
     expect(Array.isArray(parsed.projects)).toBe(true);
     expect(parsed.projects.find((p) => p.name === "Sample Active")).toEqual({
       name: "Sample Active",
@@ -142,10 +151,11 @@ describe("next_action over tools/call", () => {
     for (const project of ["Example Project", "example project"]) {
       const result = await callNextAction(vault.path, { project });
       expect(result.isError).not.toBe(true);
-      expect(parseJson(result)).toEqual({
+      expect(result.structuredContent).toEqual({
         name: "Example Project",
         nextAction: "Do the first thing",
       });
+      expect(parseJson(result)).toEqual(result.structuredContent);
     }
   });
 
@@ -155,7 +165,8 @@ describe("next_action over tools/call", () => {
     writeProject(vault.path, "Beta", "Exact");
     const result = await callNextAction(vault.path, { project: "Beta" });
     expect(result.isError).not.toBe(true);
-    expect(parseJson(result)).toEqual({ name: "Beta", nextAction: "Exact" });
+    expect(result.structuredContent).toEqual({ name: "Beta", nextAction: "Exact" });
+    expect(parseJson(result)).toEqual(result.structuredContent);
   });
 
   it("returns a single partial match", async () => {
@@ -164,15 +175,15 @@ describe("next_action over tools/call", () => {
     writeProject(vault.path, "Other Work", "Something else");
     const result = await callNextAction(vault.path, { project: "example" });
     expect(result.isError).not.toBe(true);
-    expect(parseJson(result)).toEqual({
+    expect(result.structuredContent).toEqual({
       name: "Example Project",
       nextAction: "Do the first thing",
     });
+    expect(parseJson(result)).toEqual(result.structuredContent);
   });
 
-  it("refuses two folders whose names differ only by case", async () => {
+  it.skipIf(caseInsensitiveFs)("refuses two folders whose names differ only by case", async () => {
     vault = makeVault();
-    if (!caseSensitiveProjects(vault.path)) return;
     writeProject(vault.path, "Example Project", "Case A");
     writeProject(vault.path, "example project", "Case B");
     const result = await callNextAction(vault.path, { project: "Example Project" });
@@ -206,7 +217,8 @@ describe("next_action over tools/call", () => {
     chmodSync(locked, 0);
     const result = await callNextAction(vault.path);
     expect(result.isError).not.toBe(true);
-    const parsed = parseJson(result) as { projects: Record<string, unknown>[] };
+    expect(result.structuredContent).toEqual(parseJson(result));
+    const parsed = result.structuredContent as { projects: Record<string, unknown>[] };
     expect(parsed.projects.find((p) => p.name === "Example Project")).toEqual({
       name: "Example Project",
       status: "active",
@@ -225,14 +237,16 @@ describe("next_action over tools/call", () => {
     writeFileSync(path.join(dir, "_project.md"), "---\nstatus: active\n---\n\n## Tasks\n- [x] Done\n");
     const named = await callNextAction(vault.path, { project: "Quiet Project" });
     expect(named.isError).not.toBe(true);
-    expect(parseJson(named)).toEqual({ name: "Quiet Project", nextAction: null });
+    expect(named.structuredContent).toEqual({ name: "Quiet Project", nextAction: null });
+    expect(parseJson(named)).toEqual(named.structuredContent);
   });
 
   it("returns nextAction null for a project folder with no _project.md", async () => {
     vault = makeTmpVault();
     const named = await callNextAction(vault.path, { project: "Bare Project" });
     expect(named.isError).not.toBe(true);
-    expect(parseJson(named)).toEqual({ name: "Bare Project", nextAction: null });
+    expect(named.structuredContent).toEqual({ name: "Bare Project", nextAction: null });
+    expect(parseJson(named)).toEqual(named.structuredContent);
   });
 
   it("declares snake_case name", () => {
