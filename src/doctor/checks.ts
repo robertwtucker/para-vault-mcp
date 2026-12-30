@@ -14,6 +14,7 @@ import {
 import {
   SUPPORTED_TEMPLATE_PLACEHOLDERS,
   dailyNotePath,
+  dailyTemplateWriteProblem,
   hasSectionHeading,
   isSupportedTemplatePlaceholder,
 } from "../vault/daily.js";
@@ -253,8 +254,22 @@ export async function checkTemplate(
   } else {
     const sections = [config.captureSection, config.workLogSection, config.endOfDayCheckSection];
     const missing = sections.filter((s) => !hasSectionHeading(content, s));
-    if (missing.length === 0) {
+    const writeProblem = dailyTemplateWriteProblem(content, config);
+    const refuseWrite =
+      writeProblem !== undefined &&
+      (writeProblem.reason === "duplicate_heading" || writeProblem.reason === "unsupported_edit");
+    if (missing.length === 0 && !refuseWrite) {
       results.push({ status: "pass", label: `${templateRel} has ${sections.map((s) => `## ${s}`).join(", ")}` });
+    }
+    if (refuseWrite && writeProblem) {
+      results.push({
+        status: "fail",
+        label: `${templateRel}: ${writeProblem.message}`,
+        fix:
+          writeProblem.reason === "duplicate_heading"
+            ? `keep a single "## ${writeProblem.section}" heading in ${templateRel}`
+            : `close the open comment or code block in ${templateRel}`,
+      });
     }
     for (const section of missing) {
       results.push({
