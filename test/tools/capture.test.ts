@@ -216,12 +216,13 @@ describe("capture over tools/call", () => {
       path.join(vault.path, DEFAULT_CONFIG.dailyNoteTemplate),
       "# {{date:YYYY-MM-DD}}\n\n## Captures (today)\n\n## Work Log\n",
     );
+    const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
     const res = await client.request("tools/call", { name: "capture", arguments: { content: "one" } });
     expect(res.result?.isError).toBe(true);
     const receipt = WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent);
     expect(receipt).toMatchObject({ ok: false, reason: "heading_not_found" });
-    const text = readFileSync(dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG), "utf8");
-    expect(text).toMatch(/^# \d{4}-\d{2}-\d{2}\n\n## Captures \(today\)\n\n## Work Log\n$/);
+    if (!receipt.ok) expect(receipt.message).toContain(DEFAULT_CONFIG.dailyNoteTemplate);
+    expect(existsSync(file)).toBe(false);
   });
 
   it.each([
