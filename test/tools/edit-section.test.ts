@@ -493,6 +493,165 @@ describe("edit_section over tools/call", () => {
     });
   });
 
+  describe("a heading with no title ends a section", () => {
+    const NOTE = "1-Projects/Example Project/Notes.md";
+    const EXAMPLE = ["## Log", "- one", "", "##", "- two", "", "## Tasks", "- t", ""].join("\n");
+    let file: string;
+    let client: Awaited<ReturnType<typeof connectClient>>;
+    beforeEach(async () => {
+      vault = makeTmpVault();
+      file = path.join(vault.path, NOTE);
+      mkdirSync(path.dirname(file), { recursive: true });
+      client = await connectClient(vault.path);
+    });
+    afterEach(() => client.close());
+
+    const edit = async (note: string, args: Record<string, unknown>) => {
+      writeFileSync(file, note);
+      const res = await client.request("tools/call", {
+        name: "edit_section",
+        arguments: { path: NOTE, content: "- new", ...args },
+      });
+      const receipt = receiptOf(res);
+      expect(res.result?.isError === true).toBe(!receipt.ok);
+      return { receipt, note: readFileSync(file, "utf8") };
+    };
+
+    it("keeps the bare ## line on replace and appends above it, and leaves prepend unchanged", async () => {
+      const replaced = await edit(EXAMPLE, { heading: "## Log", mode: "replace" });
+      expect(replaced.receipt).toMatchObject({ ok: true, heading: "## Log", mode: "replace" });
+      expect(replaced.note).toBe(["## Log", "- new", "##", "- two", "", "## Tasks", "- t", ""].join("\n"));
+
+      const appended = await edit(EXAMPLE, { heading: "## Log", mode: "append" });
+      expect(appended.receipt).toMatchObject({ ok: true, heading: "## Log", mode: "append" });
+      expect(appended.note).toBe(["## Log", "- one", "- new", "", "##", "- two", "", "## Tasks", "- t", ""].join("\n"));
+
+      const prepended = await edit(EXAMPLE, { heading: "## Log", mode: "prepend" });
+      expect(prepended.receipt).toMatchObject({ ok: true, heading: "## Log", mode: "prepend" });
+      expect(prepended.note).toBe(["## Log", "- new", "- one", "", "##", "- two", "", "## Tasks", "- t", ""].join("\n"));
+    });
+
+    it.each([
+      "## ",
+      "##\t",
+      " ##",
+      "  ##",
+      "   ##",
+      "#",
+      "# ",
+    ])("ends ## Log at %j", async (ending) => {
+      const note = ["## Log", "- one", "", ending, "- two", "", "## Tasks", "- t", ""].join("\n");
+      const replaced = await edit(note, { heading: "## Log", mode: "replace" });
+      expect(replaced.receipt.ok).toBe(true);
+      expect(replaced.note).toBe(["## Log", "- new", ending, "- two", "", "## Tasks", "- t", ""].join("\n"));
+
+      const appended = await edit(note, { heading: "## Log", mode: "append" });
+      expect(appended.receipt.ok).toBe(true);
+      expect(appended.note).toBe(["## Log", "- one", "- new", "", ending, "- two", "", "## Tasks", "- t", ""].join("\n"));
+    });
+
+    it.each(["## ##", "## #", "# #"])("still ends ## Log at %j", async (ending) => {
+      const note = ["## Log", "- one", "", ending, "- two", "", "## Tasks", "- t", ""].join("\n");
+      const replaced = await edit(note, { heading: "## Log", mode: "replace" });
+      expect(replaced.receipt.ok).toBe(true);
+      expect(replaced.note).toBe(["## Log", "- new", ending, "- two", "", "## Tasks", "- t", ""].join("\n"));
+    });
+
+    it.each(["###", "### ##"])("keeps %j inside ## Log", async (inside) => {
+      const note = ["## Log", "- one", "", inside, "- three", "", "## Tasks", "- t", ""].join("\n");
+      const replaced = await edit(note, { heading: "## Log", mode: "replace" });
+      expect(replaced.receipt.ok).toBe(true);
+      expect(replaced.note).toBe(["## Log", "- new", "## Tasks", "- t", ""].join("\n"));
+
+      const appended = await edit(note, { heading: "## Log", mode: "append" });
+      expect(appended.receipt.ok).toBe(true);
+      expect(appended.note).toBe(
+        ["## Log", "- one", "", inside, "- three", "- new", "", "## Tasks", "- t", ""].join("\n"),
+      );
+    });
+
+    it.each(["##", "###"])("ends ### Sub at %j", async (ending) => {
+      const note = ["## Log", "### Sub", "- sub", "", ending, "- two", ""].join("\n");
+      const replaced = await edit(note, { heading: "### Sub", mode: "replace" });
+      expect(replaced.receipt).toMatchObject({ ok: true, heading: "### Sub" });
+      expect(replaced.note).toBe(["## Log", "### Sub", "- new", ending, "- two", ""].join("\n"));
+
+      const appended = await edit(note, { heading: "### Sub", mode: "append" });
+      expect(appended.receipt.ok).toBe(true);
+      expect(appended.note).toBe(["## Log", "### Sub", "- sub", "- new", "", ending, "- two", ""].join("\n"));
+    });
+
+    it("keeps #### inside ### Sub", async () => {
+      const note = ["### Sub", "- sub", "", "####", "- nested", "", "## Next", "- n", ""].join("\n");
+      const replaced = await edit(note, { heading: "### Sub", mode: "replace" });
+      expect(replaced.receipt.ok).toBe(true);
+      expect(replaced.note).toBe(["### Sub", "- new", "## Next", "- n", ""].join("\n"));
+    });
+
+    it.each(["\t##", "    ##", "#######"])("does not end ## Log at %j", async (line) => {
+      const note = ["## Log", "- one", "", line, "- still", "", "## Tasks", "- t", ""].join("\n");
+      const replaced = await edit(note, { heading: "## Log", mode: "replace" });
+      expect(replaced.receipt.ok).toBe(true);
+      expect(replaced.note).toBe(["## Log", "- new", "## Tasks", "- t", ""].join("\n"));
+    });
+
+    it("does not end a section at ## inside a fenced code block", async () => {
+      const note = ["## Log", "- one", "```", "##", "```", "- two", "", "## Tasks", "- t", ""].join("\n");
+      const replaced = await edit(note, { heading: "## Log", mode: "replace" });
+      expect(replaced.receipt.ok).toBe(true);
+      expect(replaced.note).toBe(["## Log", "- new", "## Tasks", "- t", ""].join("\n"));
+    });
+
+    it("does not end a section at ## in the frontmatter", async () => {
+      const note = ["---", "##", "title: x", "---", "## Log", "- one", "", "## Tasks", "- t", ""].join("\n");
+      const replaced = await edit(note, { heading: "## Log", mode: "replace" });
+      expect(replaced.receipt.ok).toBe(true);
+      expect(replaced.note).toBe(["---", "##", "title: x", "---", "## Log", "- new", "## Tasks", "- t", ""].join("\n"));
+    });
+
+    it("ends the section at ## in a CRLF note", async () => {
+      const note = EXAMPLE.replaceAll("\n", "\r\n");
+      const replaced = await edit(note, { heading: "## Log", mode: "replace" });
+      expect(replaced.receipt.ok).toBe(true);
+      expect(replaced.note).toBe(
+        ["## Log", "- new", "##", "- two", "", "## Tasks", "- t", ""].join("\r\n"),
+      );
+
+      const appended = await edit(note, { heading: "## Log", mode: "append" });
+      expect(appended.receipt.ok).toBe(true);
+      expect(appended.note).toBe(
+        ["## Log", "- one", "- new", "", "##", "- two", "", "## Tasks", "- t", ""].join("\r\n"),
+      );
+    });
+
+    it("ends the section when ## is the last line with no line break", async () => {
+      const note = ["## Log", "- one", "", "##"].join("\n");
+      const replaced = await edit(note, { heading: "## Log", mode: "replace" });
+      expect(replaced.receipt.ok).toBe(true);
+      expect(replaced.note).toBe(["## Log", "- new", "##"].join("\n"));
+
+      const appended = await edit(note, { heading: "## Log", mode: "append" });
+      expect(appended.receipt.ok).toBe(true);
+      expect(appended.note).toBe(["## Log", "- one", "- new", "", "##"].join("\n"));
+    });
+
+    it.each(["", "   ", "## "])("still refuses heading %j when the note has empty headings", async (heading) => {
+      const note = ["## Log", "- one", "", "##", "- two", "", "#", "- three", ""].join("\n");
+      for (const mode of ["append", "prepend", "replace"]) {
+        const refused = await edit(note, { heading, mode });
+        expect(refused.receipt).toMatchObject({ ok: false, reason: "invalid_input" });
+        expect(refused.note).toBe(note);
+      }
+    });
+
+    it("still edits an existing ## ## heading", async () => {
+      const note = ["## Log", "- one", "", "## ##", "- two", ""].join("\n");
+      const edited = await edit(note, { heading: "## ##", mode: "append" });
+      expect(edited.receipt).toMatchObject({ ok: true, heading: "## ##", createdHeading: false });
+      expect(edited.note).toBe(["## Log", "- one", "", "## ##", "- two", "- new", ""].join("\n"));
+    });
+  });
+
   it("refuses duplicate headings and ignores headings that appear only in fences or frontmatter", async () => {
     vault = makeTmpVault();
     const rel = "note.md";
