@@ -175,8 +175,13 @@ export async function ensureDailyNote(
   try {
     await stat(file);
     return { path: file, created: false };
-  } catch {
-    // does not exist
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    // ENOENT/ENOTDIR mean the note is missing. Any other stat error, such as
+    // an unreadable daily folder, means we cannot tell whether it exists.
+    if (code !== "ENOENT" && code !== "ENOTDIR") {
+      throw new UnreadableDailyNoteError(toVaultRelative(vaultPath, file));
+    }
   }
   await mkdir(path.dirname(file), { recursive: true });
   const content = await renderTemplate(vaultPath, date, config);
@@ -245,8 +250,20 @@ async function renderTemplate(vaultPath: string, date: Date, config: VaultConfig
 /** The note is not valid UTF-8, so an edit would change bytes it never named. */
 export class InvalidEncodingError extends Error {}
 
+/** The existing daily note, or the folder that holds it, could not be read. */
+export class UnreadableDailyNoteError extends Error {
+  constructor(relativePath: string) {
+    super(`Note is unreadable: ${relativePath}`);
+  }
+}
+
 async function readForEdit(vaultPath: string, file: string): Promise<string> {
-  const bytes = await readFile(file);
+  let bytes: Buffer;
+  try {
+    bytes = await readFile(file);
+  } catch {
+    throw new UnreadableDailyNoteError(toVaultRelative(vaultPath, file));
+  }
   const problem = encodingProblem(bytes, toVaultRelative(vaultPath, file));
   if (problem !== undefined) throw new InvalidEncodingError(problem);
   return bytes.toString("utf8");

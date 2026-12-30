@@ -605,6 +605,119 @@ describe("capture and log_work receipts over tools/call", () => {
     }
   });
 
+  it.skipIf(process.getuid?.() === 0).each(["capture", "log_work"] as const)(
+    "refuses %s with unreadable when today's note cannot be read, and leaves it unchanged",
+    async (name) => {
+      vault = makeTmpVault();
+      const note = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+      const folder = path.dirname(note);
+      const before = Buffer.from("# Today\n\n## Captures\n\n- kept\n\n## Work Log\n\n- kept\n");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(note, before);
+      chmodSync(note, 0o000);
+      const { request, close } = await connectClient({ vaultPath: vault.path });
+      try {
+        const res = await request("tools/call", { name, arguments: { content: "blocked" } });
+        expect(res.result?.isError).toBe(true);
+        expect(JSON.stringify(res)).not.toContain(vault.path);
+        const refusal = WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent);
+        expect(refusal).toEqual({
+          ok: false,
+          reason: "unreadable",
+          message: `Note is unreadable: ${relativeDailyPath(vault.path)}`,
+          path: relativeDailyPath(vault.path),
+        });
+        expect(JSON.parse(res.result?.content[0].text)).toEqual(refusal);
+      } finally {
+        chmodSync(note, 0o644);
+        await close();
+      }
+      expect(readFileSync(note).equals(before)).toBe(true);
+      expect(readdirSync(folder)).toEqual([path.basename(note)]);
+    },
+  );
+
+  it.skipIf(process.getuid?.() === 0).each(["capture", "log_work"] as const)(
+    "refuses %s with unreadable when the daily folder cannot be read, and leaves the note unchanged",
+    async (name) => {
+      vault = makeTmpVault();
+      const note = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+      const folder = path.dirname(note);
+      const before = Buffer.from("# Today\n\n## Captures\n\n- kept\n\n## Work Log\n\n- kept\n");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(note, before);
+      chmodSync(folder, 0o000);
+      const { request, close } = await connectClient({ vaultPath: vault.path });
+      try {
+        const res = await request("tools/call", { name, arguments: { content: "blocked" } });
+        expect(res.result?.isError).toBe(true);
+        expect(JSON.stringify(res)).not.toContain(vault.path);
+        const refusal = WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent);
+        expect(refusal).toEqual({
+          ok: false,
+          reason: "unreadable",
+          message: `Note is unreadable: ${relativeDailyPath(vault.path)}`,
+          path: relativeDailyPath(vault.path),
+        });
+        expect(JSON.parse(res.result?.content[0].text)).toEqual(refusal);
+      } finally {
+        chmodSync(folder, 0o755);
+        await close();
+      }
+      expect(readFileSync(note).equals(before)).toBe(true);
+      expect(readdirSync(folder)).toEqual([path.basename(note)]);
+    },
+  );
+
+  it.skipIf(process.getuid?.() === 0).each(["capture", "log_work"] as const)(
+    "refuses %s with unreadable when the daily folder cannot be read and today's note is missing",
+    async (name) => {
+      vault = makeTmpVault();
+      const note = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+      const folder = path.dirname(note);
+      mkdirSync(folder, { recursive: true });
+      chmodSync(folder, 0o000);
+      const { request, close } = await connectClient({ vaultPath: vault.path });
+      try {
+        const res = await request("tools/call", { name, arguments: { content: "blocked" } });
+        expect(res.result?.isError).toBe(true);
+        expect(JSON.stringify(res)).not.toContain(vault.path);
+        expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent)).toEqual({
+          ok: false,
+          reason: "unreadable",
+          message: `Note is unreadable: ${relativeDailyPath(vault.path)}`,
+          path: relativeDailyPath(vault.path),
+        });
+      } finally {
+        chmodSync(folder, 0o755);
+        await close();
+      }
+      expect(existsSync(note)).toBe(false);
+      expect(readdirSync(folder)).toEqual([]);
+    },
+  );
+
+  it.each(["capture", "log_work"] as const)(
+    "still creates today's note for %s when it is missing from a readable folder",
+    async (name) => {
+      vault = makeTmpVault();
+      const note = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+      const { request, close } = await connectClient({ vaultPath: vault.path });
+      try {
+        const res = await request("tools/call", { name, arguments: { content: "created" } });
+        expect(res.result?.isError).toBeFalsy();
+        expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent)).toMatchObject({
+          ok: true,
+          createdDailyNote: true,
+          path: relativeDailyPath(vault.path),
+        });
+        expect(readFileSync(note, "utf8")).toContain("- created");
+      } finally {
+        await close();
+      }
+    },
+  );
+
   it("advertises outputSchema on receipt tools and readOnlyHint on read_note", async () => {
     const { request, close } = await connectClient();
     const res = await request("tools/list", {});
