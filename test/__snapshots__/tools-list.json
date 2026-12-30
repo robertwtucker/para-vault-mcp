@@ -60,13 +60,13 @@
     },
     {
       "name": "next_action",
-      "description": "Get the next action for a PARA project. Reads the `next-action` frontmatter field, falling back to the first unchecked task. With no `project`, returns `{ projects }` with next actions for every project. An unreadable project stays in that list with `readError` set to the error code, such as `EACCES`. Refusals set isError. Refusal reasons: not_found, multiple_projects, unreadable. Treat an unknown reason as a general refusal.",
+      "description": "Get the next action for a PARA project. Reads the `next-action` frontmatter field, falling back to the first unchecked task. An exact project name wins over a longer partial match, ignoring case. With no `project`, returns `{ projects }` with next actions for every project. An unreadable project stays in that list with `readError` set to the error code, such as `EACCES`. Refusals set isError. Refusal reasons: not_found, multiple_projects, unreadable. Treat an unknown reason as a general refusal.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "project": {
-            "description": "Optional project name (case-insensitive substring). If omitted, returns next actions for every project.",
+            "description": "Optional project name. An exact name wins, ignoring case; otherwise a case-insensitive substring. If omitted, returns next actions for every project.",
             "type": "string"
           }
         },

@@ -21,7 +21,7 @@ export const nextActionInputSchema = {
     .string()
     .optional()
     .describe(
-      "Optional project name (case-insensitive substring). If omitted, returns next actions for every project.",
+      "Optional project name. An exact name wins, ignoring case; otherwise a case-insensitive substring. If omitted, returns next actions for every project.",
     ),
 };
 
@@ -32,7 +32,7 @@ type NextActionSuccess = NextActionNamedSuccess | NextActionListSuccess;
 export const nextActionTool = {
   name: "next_action" as const,
   description:
-    "Get the next action for a PARA project. Reads the `next-action` frontmatter field, falling back to the first unchecked task. With no `project`, returns `{ projects }` with next actions for every project. An unreadable project stays in that list with `readError` set to the error code, such as `EACCES`. " +
+    "Get the next action for a PARA project. Reads the `next-action` frontmatter field, falling back to the first unchecked task. An exact project name wins over a longer partial match, ignoring case. With no `project`, returns `{ projects }` with next actions for every project. An unreadable project stays in that list with `readError` set to the error code, such as `EACCES`. " +
     refusalNote(["not_found", "multiple_projects", "unreadable"]),
   inputSchema: nextActionInputSchema,
   outputSchema: NEXT_ACTION_OUTPUT_SCHEMA,
