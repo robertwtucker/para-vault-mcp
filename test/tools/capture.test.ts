@@ -158,6 +158,18 @@ describe("capture over tools/call", () => {
     ["a closing mark", "## Captures ##\n\n## Work Log\n", "## Captures ##\n\n- one\n## Work Log\n"],
     ["a tag", "## Captures #inbox\n\n## Work Log\n", "## Captures #inbox\n\n- one\n## Work Log\n"],
     ["a colon", "## Captures: ideas\n\n## Work Log\n", "## Captures: ideas\n\n- one\n## Work Log\n"],
+    ["a hyphen", "## Captures- ideas\n\n## Work Log\n", "## Captures- ideas\n\n- one\n## Work Log\n"],
+    [
+      "a hyphen, in a section with an entry",
+      "## Captures- ideas\n- old\n\n## Work Log\n",
+      "## Captures- ideas\n- one\n- old\n\n## Work Log\n",
+    ],
+    ["a star", "## Captures* ideas\n\n## Work Log\n", "## Captures* ideas\n\n- one\n## Work Log\n"],
+    [
+      "three marks and a subheading",
+      "## Captures### ideas\n\n### Sub\n",
+      "## Captures### ideas\n\n- one\n### Sub\n",
+    ],
     ["a longer word", "## CapturesOld\n\n## Work Log\n", "## CapturesOld\n\n- one\n## Work Log\n"],
     [
       "no blank line before the next heading",
