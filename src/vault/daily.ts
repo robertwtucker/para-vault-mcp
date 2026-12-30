@@ -12,8 +12,9 @@ import {
   DEFAULT_PLACEHOLDER_TIME_FORMAT,
 } from "./daily-settings.js";
 import { translateMomentFormat } from "./moment-format.js";
+import { noteBodyStart } from "./frontmatter.js";
 import { atomicWrite, encodingProblem, errorMessage, withFileLock } from "./note-io.js";
-import { noteLineEnding } from "./sections.js";
+import { findAtxHeadings, noteLineEnding, unsupportedMarkdownProblem, type AtxHeading } from "./sections.js";
 
 export const BODY_MAX_BYTES = 128 * 1024;
 
@@ -36,12 +37,76 @@ export const SUPPORTED_TEMPLATE_PLACEHOLDERS = [
 const PREVIOUS_NOTE_LOOKBACK_DAYS = 366;
 
 /**
- * Where a section's heading starts (`## <section>` anywhere in the note), or -1.
+ * Where a section's exact level-2 heading starts, or -1.
  * The one heading match shared by the section writers, the End-of-Day reader,
  * and the doctor's template check, so they can't disagree about what counts.
  */
 export function findSectionHeading(content: string, section: string): number {
-  return content.indexOf(`## ${section}`);
+  const match = dailyHeadings(content).find((heading) => heading.level === 2 && heading.title === section);
+  return match?.start ?? -1;
+}
+
+type DailySectionLocate =
+  | { ok: true; heading: AtxHeading; bodyEnd: number }
+  | { ok: false; reason: "missing" }
+  | {
+      ok: false;
+      reason: "heading_not_found" | "duplicate_heading" | "unsupported_edit";
+      message: string;
+      matchCount?: number;
+    };
+
+function dailyHeadings(content: string): AtxHeading[] {
+  return findAtxHeadings(content, noteBodyStart(content));
+}
+
+function locateDailySection(content: string, section: string): DailySectionLocate {
+  const problem = unsupportedMarkdownProblem(content);
+  if (problem !== undefined) {
+    return { ok: false, reason: "unsupported_edit", message: problem };
+  }
+  const headings = dailyHeadings(content);
+  const matches = headings.filter((heading) => heading.level === 2 && heading.title === section);
+  if (matches.length > 1) {
+    const lines = matches.map((heading) => heading.line).join(", ");
+    return {
+      ok: false,
+      reason: "duplicate_heading",
+      message: `${matches.length} headings matched ## ${section} at lines ${lines}.`,
+      matchCount: matches.length,
+    };
+  }
+  if (matches.length === 1) {
+    const heading = matches[0]!;
+    const next = headings.find((candidate) => candidate.start >= heading.end && candidate.level <= 2);
+    return { ok: true, heading, bodyEnd: next ? next.start : content.length };
+  }
+  const near = headings.find((heading) => isNearMiss(heading, section));
+  if (near) {
+    return {
+      ok: false,
+      reason: "heading_not_found",
+      message: `No heading is exactly \`## ${section}\`. Line ${near.line} has \`${"#".repeat(near.level)} ${near.title}\`. Rename it, or set the section name in \`_system/PARA-conventions.md\` and restart the server.`,
+    };
+  }
+  return { ok: false, reason: "missing" };
+}
+
+function isNearMiss(heading: AtxHeading, section: string): boolean {
+  const title = heading.title.toLowerCase();
+  const name = section.toLowerCase();
+  if (title === name) return true;
+  if (!title.startsWith(name) || title.length === name.length) return false;
+  return !/[a-z0-9]/i.test(title.charAt(name.length));
+}
+
+function requireDailySection(content: string, section: string): Extract<DailySectionLocate, { ok: true }> | "missing" {
+  const located = locateDailySection(content, section);
+  if (located.ok) return located;
+  if (located.reason === "missing") return "missing";
+  if (located.reason === "unsupported_edit") throw new UnsupportedDailyEditError(located.message);
+  if (located.reason === "heading_not_found") throw new DailyHeadingNotFoundError(located.message);
+  throw new DailyDuplicateHeadingError(located.message, located.matchCount ?? 2);
 }
 
 export function hasSectionHeading(content: string, section: string): boolean {
@@ -260,6 +325,19 @@ export class UnreadableDailyNoteError extends Error {
 /** The Captures section has a comment or code block this write cannot place around. */
 export class UnsupportedDailyEditError extends Error {}
 
+/** The daily note has only a near miss for the configured section heading. */
+export class DailyHeadingNotFoundError extends Error {}
+
+/** The daily note has more than one exact heading for the configured section. */
+export class DailyDuplicateHeadingError extends Error {
+  constructor(
+    message: string,
+    readonly matchCount: number,
+  ) {
+    super(message);
+  }
+}
+
 async function readForEdit(vaultPath: string, file: string): Promise<string> {
   let bytes: Buffer;
   try {
@@ -301,11 +379,9 @@ function appendNewSection(content: string, heading: string, entry: string, eol: 
 
 function upsertSectionAppend(content: string, section: string, entry: string, eol: string): string {
   const heading = `## ${section}`;
-  const idx = findSectionHeading(content, section);
-  if (idx === -1) return appendNewSection(content, heading, entry, eol);
-  const afterHeading = idx + heading.length;
-  const nextHeading = content.slice(afterHeading).search(/\n##\s/);
-  const sectionEnd = nextHeading === -1 ? content.length : afterHeading + nextHeading + 1;
+  const located = requireDailySection(content, section);
+  if (located === "missing") return appendNewSection(content, heading, entry, eol);
+  const sectionEnd = located.bodyEnd;
   const before = content.slice(0, sectionEnd).replace(/\s*$/, "");
   // Reuse the note's own breaks, because one note can mix LF and CRLF.
   const gap = content.slice(before.length, sectionEnd);
@@ -333,20 +409,18 @@ export async function prependToSectionList(
 
 function upsertSectionListPrepend(content: string, section: string, entry: string, eol: string): string {
   const heading = `## ${section}`;
-  const idx = findSectionHeading(content, section);
-  if (idx === -1) return appendNewSection(content, heading, entry, eol);
-  const afterHeadingStart = idx + heading.length;
-  const sectionEnd = captureSectionEnd(content, afterHeadingStart);
+  const located = requireDailySection(content, section);
+  if (located === "missing") return appendNewSection(content, heading, entry, eol);
+  const afterHeadingStart = located.heading.end;
+  const sectionEnd = located.bodyEnd;
   const body = content.slice(afterHeadingStart, sectionEnd);
 
   const bodyLines = body.split("\n");
-  const headingLine = lineNumberAt(content, idx);
-  const skip = skippedCaptureLines(bodyLines, headingLine);
+  const skip = skippedCaptureLines(bodyLines, located.heading.line);
 
   let firstSubsectionLineIdx = -1;
   let firstBulletLineIdx = -1;
-  // Line 0 is the rest of the heading line, so never write there.
-  for (let i = 1; i < bodyLines.length; i++) {
+  for (let i = 0; i < bodyLines.length; i++) {
     if (skip[i]) continue;
     const l = lineText(bodyLines[i]!);
     if (/^###\s/.test(l)) {
@@ -392,115 +466,6 @@ function lineText(line: string): string {
   return line.endsWith("\r") ? line.slice(0, -1) : line;
 }
 
-/** First `\n## ` outside a comment or fence, or the end of the note. */
-function captureSectionEnd(content: string, afterHeadingStart: number): number {
-  let fence: { char: string; length: number } | undefined;
-  let inComment = false;
-  let start = afterHeadingStart;
-  let first = true;
-  while (start < content.length) {
-    const newline = content.indexOf("\n", start);
-    const end = newline === -1 ? content.length : newline + 1;
-    const text = lineText(content.slice(start, newline === -1 ? content.length : newline));
-    if (first) {
-      first = false;
-      start = end;
-      continue;
-    }
-    const heading = /^##\s/.test(text) && start > afterHeadingStart && content.charAt(start - 1) === "\n";
-    if (fence) {
-      if (heading && headingStaysInsideBlock(content, start, end, fence, false)) {
-        start = end;
-        continue;
-      }
-      if (heading) return start - 1;
-      if (closesFence(text, fence)) fence = undefined;
-      start = end;
-      continue;
-    }
-    if (inComment) {
-      // A closer on the heading line does not keep that heading inside the comment.
-      if (heading && headingStaysInsideBlock(content, start, end, undefined, true)) {
-        start = end;
-        continue;
-      }
-      if (heading) return start - 1;
-      if (text.includes("-->")) inComment = false;
-      start = end;
-      continue;
-    }
-    const opened = openFence(text);
-    if (opened) {
-      fence = opened;
-      start = end;
-      continue;
-    }
-    const commentAt = text.indexOf("<!--");
-    if (commentAt !== -1) {
-      const ownLine = text.trimStart().startsWith("<!--");
-      const closedHere = text.indexOf("-->", commentAt + 4) !== -1;
-      if (ownLine || !closedHere) {
-        if (!closedHere) inComment = true;
-        start = end;
-        continue;
-      }
-    }
-    if (heading) return start - 1;
-    start = end;
-  }
-  return content.length;
-}
-
-/**
- * A `## ` line stays inside an open block when that block later closes.
- * The scan stays inside past every inner `## ` line until the real closer.
- * A blank line anywhere inside the block does not end it. A comment closes at `-->`, even when other text is on that line.
- * A closer written on the heading line does not keep that heading inside the comment.
- */
-function headingStaysInsideBlock(
-  content: string,
-  headingStart: number,
-  from: number,
-  fence: { char: string; length: number } | undefined,
-  inComment: boolean,
-): boolean {
-  const headingEnd = content.indexOf("\n", headingStart);
-  const heading = lineText(content.slice(headingStart, headingEnd === -1 ? content.length : headingEnd));
-  if (inComment && heading.includes("-->")) return false;
-  return blockCloses(content, from, fence, inComment);
-}
-
-/** True when the open block closes. Inner `## ` lines and blank lines stay inside the block. */
-function blockCloses(
-  content: string,
-  from: number,
-  fence: { char: string; length: number } | undefined,
-  inComment: boolean,
-): boolean {
-  let openFenceState = fence;
-  let commentOpen = inComment;
-  let start = from;
-  while (start < content.length) {
-    const newline = content.indexOf("\n", start);
-    const text = lineText(content.slice(start, newline === -1 ? content.length : newline));
-    if (openFenceState) {
-      if (closesFence(text, openFenceState)) return true;
-    } else if (commentOpen && text.includes("-->")) {
-      return true;
-    }
-    start = newline === -1 ? content.length : newline + 1;
-  }
-  return false;
-}
-
-function lineNumberAt(content: string, index: number): number {
-  let line = 1;
-  for (let i = 0; i < index; i++) {
-    if (content.charAt(i) === "\n") line += 1;
-  }
-  return line;
-}
-
 function openFence(line: string): { char: string; length: number } | undefined {
   const match = line.match(/^( {0,3})(`{3,}|~{3,})(.*)$/);
   if (!match) return undefined;
@@ -523,7 +488,7 @@ function skippedCaptureLines(bodyLines: string[], headingLine: number): boolean[
   let commentLine: number | undefined;
   for (let i = 0; i < bodyLines.length; i++) {
     const text = lineText(bodyLines[i]!);
-    const line = headingLine + i;
+    const line = headingLine + i + 1;
     if (fence) {
       skip[i] = true;
       if (closesFence(text, fence)) fence = undefined;
@@ -568,10 +533,10 @@ function skippedCaptureLines(bodyLines: string[], headingLine: number): boolean[
 
 /** After the heading, or after the comments at the top of the section. */
 function firstCaptureLine(bodyLines: string[], skip: boolean[]): number {
-  let i = 1;
+  let i = 0;
   while (i < bodyLines.length && lineText(bodyLines[i]!).trim() === "") i += 1;
   if (i >= bodyLines.length || !skip[i] || !lineText(bodyLines[i]!).trimStart().startsWith("<!--")) {
-    return 1;
+    return 0;
   }
   while (i < bodyLines.length) {
     if (skip[i] && lineText(bodyLines[i]!).trimStart().startsWith("<!--")) {
@@ -770,12 +735,12 @@ export function toVaultRelative(vaultPath: string, absPath: string): string {
 }
 
 function extractEndOfDayChecks(content: string, sectionName: string): { label: string; checked: boolean }[] {
-  const heading = `## ${sectionName}`;
-  const idx = findSectionHeading(content, sectionName);
-  if (idx === -1) return [];
-  const tail = content.slice(idx);
-  const next = tail.slice(heading.length).match(/\n##\s/);
-  const block = next && next.index !== undefined ? tail.slice(0, heading.length + next.index) : tail;
+  const headings = dailyHeadings(content);
+  const matches = headings.filter((heading) => heading.level === 2 && heading.title === sectionName);
+  if (matches.length !== 1) return [];
+  const heading = matches[0]!;
+  const next = headings.find((candidate) => candidate.start >= heading.end && candidate.level <= 2);
+  const block = content.slice(heading.start, next ? next.start : content.length);
   const lines = block.split("\n");
   const checks: { label: string; checked: boolean }[] = [];
   for (const line of lines) {

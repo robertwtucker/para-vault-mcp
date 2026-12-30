@@ -84,6 +84,24 @@ describe("doctor vault checks", () => {
       expect(results[0]!.fix).toMatch(/## Work Log/);
     });
 
+    it("fails a template whose Captures heading is only a near miss", async () => {
+      writeFileSync(
+        templatePath(),
+        readFileSync(templatePath(), "utf8").replace("## Captures", "## Captures (today)"),
+      );
+      const results = await checkTemplate(vault.path, DEFAULT_CONFIG);
+      expect(results.some((r) => r.status === "fail" && /## Captures/.test(r.label))).toBe(true);
+    });
+
+    it("does not count a Captures heading that appears only inside a fence", async () => {
+      writeFileSync(
+        templatePath(),
+        "# Day\n\n```\n## Captures\n```\n\n## Work Log\n\n## End-of-Day Check\n",
+      );
+      const results = await checkTemplate(vault.path, DEFAULT_CONFIG);
+      expect(results.some((r) => r.status === "fail" && /## Captures/.test(r.label))).toBe(true);
+    });
+
     it("finds headings in a template with CRLF line endings", async () => {
       writeFileSync(templatePath(), readFileSync(templatePath(), "utf8").replace(/\n/g, "\r\n"));
       const results = await checkTemplate(vault.path, DEFAULT_CONFIG);
