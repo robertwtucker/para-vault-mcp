@@ -24,7 +24,7 @@ export const editSectionInputSchema = {
   heading: z
     .string()
     .describe(
-      "ATX heading such as `## Log`, or a bare title such as `Log`. Leading whitespace is ignored. A title is required: `#` marks alone are refused.",
+      "ATX heading such as `## Log`, or a bare title such as `Log`. Leading whitespace is ignored. `#` marks need a space or tab after them. A title is required: `#` marks alone are refused.",
     ),
   mode: z.enum(["append", "prepend", "replace"]).describe("How to change the section body."),
   content: z
