@@ -13,7 +13,7 @@ describe("captureTool", () => {
   beforeEach(() => (vault = makeTmpVault()));
   afterEach(() => vault.cleanup());
 
-  it("appends to the Captures section with auto-bullet", async () => {
+  it("prepends to the Captures section with auto-bullet", async () => {
     const result = await captureTool.handler(
       { content: "Saw an interesting MCP pattern today" },
       vault.path,
