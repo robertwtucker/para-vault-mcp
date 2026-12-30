@@ -245,6 +245,11 @@ describe("capture over tools/call", () => {
       "## Captures\n<!--\n## not a heading\n-->\n- Example idea\n- one\n\n## Work Log\n",
     ],
     [
+      "a ## Work Log line inside a closed comment, before the real Work Log heading",
+      "## Captures\n<!--\n## Work Log\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\n## Work Log\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
       "a list line inside a backtick code block",
       "## Captures\n```md\n- code\n```\n- one\n",
       "## Captures\n```md\n- code\n```\n- Example idea\n- one\n",
@@ -253,6 +258,11 @@ describe("capture over tools/call", () => {
       "a ## line inside a closed fence",
       "## Captures\n```\n## not a heading\n- code\n```\n- one\n",
       "## Captures\n```\n## not a heading\n- code\n```\n- Example idea\n- one\n",
+    ],
+    [
+      "a ## line inside a closed fence, with Work Log after the fence",
+      "## Captures\n```\n## not a heading\n- code\n```\n- one\n\n## Work Log\n",
+      "## Captures\n```\n## not a heading\n- code\n```\n- Example idea\n- one\n\n## Work Log\n",
     ],
     [
       "a list line inside a tilde code block",
@@ -377,6 +387,30 @@ describe("capture over tools/call", () => {
     [
       "a comment that starts partway through a line and runs on",
       "## Captures\nSee <!--\nstill open\n-->\n\n## Work Log\n",
+    ],
+    [
+      "an unclosed comment whose closer is in the next section",
+      "## Captures\n<!--\nstill open\n\n## Work Log\nnotes -->\n",
+    ],
+    [
+      "an unclosed comment whose closer is on a Work Log entry",
+      "## Captures\n<!--\nstill open\n\n## Work Log\n- logged -->\n",
+    ],
+    [
+      "an unclosed fence whose closer is in the next section",
+      "## Captures\n```\nstill open\n\n## Work Log\n```\n",
+    ],
+    [
+      "an unclosed fence whose closer follows a Work Log entry",
+      "## Captures\n```\nstill open\n\n## Work Log\n- logged\n```\n",
+    ],
+    [
+      "an unclosed comment whose closer is in Work Log before End-of-Day",
+      "## Captures\n<!--\nstill open\n\n## Work Log\nnotes -->\n\n## End-of-Day Check\n",
+    ],
+    [
+      "an unclosed fence whose closer is in Work Log before End-of-Day",
+      "## Captures\n```\nstill open\n\n## Work Log\n```\n\n## End-of-Day Check\n",
     ],
   ])("refuses %s and leaves the note unchanged", async (_name, note) => {
     const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);

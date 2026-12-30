@@ -326,17 +326,29 @@ export async function prependToSectionList(
     const content = await readForEdit(vaultPath, file);
     const eol = noteLineEnding(content);
     const entry = withLineEnding(line, eol);
-    await atomicWrite(file, upsertSectionListPrepend(content, section, entry, eol));
+    await atomicWrite(
+      file,
+      upsertSectionListPrepend(content, section, entry, eol, [
+        config.workLogSection,
+        config.endOfDayCheckSection,
+      ]),
+    );
     return { path: file, createdDailyNote: ensured.created, line: entry };
   });
 }
 
-function upsertSectionListPrepend(content: string, section: string, entry: string, eol: string): string {
+function upsertSectionListPrepend(
+  content: string,
+  section: string,
+  entry: string,
+  eol: string,
+  laterSections: string[],
+): string {
   const heading = `## ${section}`;
   const idx = findSectionHeading(content, section);
   if (idx === -1) return appendNewSection(content, heading, entry, eol);
   const afterHeadingStart = idx + heading.length;
-  const sectionEnd = captureSectionEnd(content, afterHeadingStart);
+  const sectionEnd = captureSectionEnd(content, afterHeadingStart, laterSections);
   const body = content.slice(afterHeadingStart, sectionEnd);
 
   const bodyLines = body.split("\n");
@@ -393,7 +405,7 @@ function lineText(line: string): string {
 }
 
 /** First `\n## ` outside a comment or fence, or the end of the note. */
-function captureSectionEnd(content: string, afterHeadingStart: number): number {
+function captureSectionEnd(content: string, afterHeadingStart: number, laterSections: string[]): number {
   let fence: { char: string; length: number } | undefined;
   let inComment = false;
   let start = afterHeadingStart;
@@ -407,13 +419,16 @@ function captureSectionEnd(content: string, afterHeadingStart: number): number {
       start = end;
       continue;
     }
+    const heading = /^##\s/.test(text) && start > afterHeadingStart && content.charAt(start - 1) === "\n";
     if (fence) {
       if (closesFence(text, fence)) fence = undefined;
+      else if (heading && sectionEndsHere(text, content, end, fence, false, laterSections)) return start - 1;
       start = end;
       continue;
     }
     if (inComment) {
       if (text.includes("-->")) inComment = false;
+      else if (heading && sectionEndsHere(text, content, end, undefined, true, laterSections)) return start - 1;
       start = end;
       continue;
     }
@@ -433,12 +448,107 @@ function captureSectionEnd(content: string, afterHeadingStart: number): number {
         continue;
       }
     }
-    if (/^##\s/.test(text) && start > afterHeadingStart && content.charAt(start - 1) === "\n") {
-      return start - 1;
-    }
+    if (heading) return start - 1;
     start = end;
   }
   return content.length;
+}
+
+/**
+ * A later daily-section heading ends Captures even when a block is still open.
+ * Any other `## ` line is skipped only when that block closes before the next heading.
+ */
+function sectionEndsHere(
+  text: string,
+  content: string,
+  from: number,
+  fence: { char: string; length: number } | undefined,
+  inComment: boolean,
+  laterSections: string[],
+): boolean {
+  if (laterSections.some((section) => headingNamesSection(text, section))) {
+    return !blockClosesBeforeSameHeading(content, from, fence, inComment, text);
+  }
+  if (blockClosesBeforeLaterHeading(content, from, fence, inComment)) return false;
+  return true;
+}
+
+/** Skip a repeated section heading only when the open block closes before that later heading. */
+function blockClosesBeforeSameHeading(
+  content: string,
+  from: number,
+  fence: { char: string; length: number } | undefined,
+  inComment: boolean,
+  heading: string,
+): boolean {
+  let openFenceState = fence;
+  let commentOpen = inComment;
+  let start = from;
+  while (start < content.length) {
+    const newline = content.indexOf("\n", start);
+    const end = newline === -1 ? content.length : newline + 1;
+    const text = lineText(content.slice(start, newline === -1 ? content.length : newline));
+    if (openFenceState) {
+      if (closesFence(text, openFenceState)) return nextHeadingIs(content, end, heading);
+    } else if (commentOpen && text.includes("-->")) {
+      return nextHeadingIs(content, end, heading);
+    }
+    if (/^##\s/.test(text)) return false;
+    start = end;
+  }
+  return false;
+}
+
+function nextHeadingIs(content: string, from: number, heading: string): boolean {
+  let start = from;
+  while (start < content.length) {
+    const newline = content.indexOf("\n", start);
+    const end = newline === -1 ? content.length : newline + 1;
+    const text = lineText(content.slice(start, newline === -1 ? content.length : newline));
+    if (/^##\s/.test(text)) return text === heading;
+    start = end;
+  }
+  return false;
+}
+
+function headingNamesSection(text: string, section: string): boolean {
+  const heading = `## ${section}`;
+  return text === heading || text.startsWith(`${heading} `) || text.startsWith(`${heading}\t`);
+}
+
+function blockClosesBeforeLaterHeading(
+  content: string,
+  from: number,
+  fence: { char: string; length: number } | undefined,
+  inComment: boolean,
+): boolean {
+  let openFenceState = fence;
+  let commentOpen = inComment;
+  let start = from;
+  let closed = false;
+  while (start < content.length) {
+    const newline = content.indexOf("\n", start);
+    const end = newline === -1 ? content.length : newline + 1;
+    const text = lineText(content.slice(start, newline === -1 ? content.length : newline));
+    if (!closed) {
+      if (openFenceState) {
+        if (closesFence(text, openFenceState)) {
+          openFenceState = undefined;
+          closed = true;
+        }
+      } else if (commentOpen && text.includes("-->")) {
+        commentOpen = false;
+        closed = true;
+      } else if (/^##\s/.test(text)) {
+        return false;
+      }
+      start = end;
+      continue;
+    }
+    if (/^##\s/.test(text)) return true;
+    start = end;
+  }
+  return closed;
 }
 
 function lineNumberAt(content: string, index: number): number {
