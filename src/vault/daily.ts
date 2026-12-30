@@ -14,7 +14,13 @@ import {
 import { translateMomentFormat } from "./moment-format.js";
 import { noteBodyStart } from "./frontmatter.js";
 import { atomicWrite, encodingProblem, errorMessage, withFileLock } from "./note-io.js";
-import { findAtxHeadings, noteLineEnding, unsupportedMarkdownProblem, type AtxHeading } from "./sections.js";
+import {
+  findAtxHeadings,
+  formatHeading,
+  noteLineEnding,
+  unsupportedMarkdownProblem,
+  type AtxHeading,
+} from "./sections.js";
 
 export const BODY_MAX_BYTES = 128 * 1024;
 
@@ -296,7 +302,7 @@ async function renderTemplate(vaultPath: string, date: Date, config: VaultConfig
   const dddd = format(date, "EEEE");
   const title = dailyNoteTitle(date, config);
   const minimal =
-    `---\ntype: daily\ncreated: "${ymd}"\ntags: [daily]\n---\n\n# ${ymd} — ${dddd}\n\n## ${config.captureSection}\n\n## ${config.workLogSection}\n`;
+    `---\ntype: daily\ncreated: "${ymd}"\ntags: [daily]\n---\n\n# ${ymd} — ${dddd}\n\n${formatHeading({ level: 2, title: config.captureSection })}\n\n${formatHeading({ level: 2, title: config.workLogSection })}\n`;
 
   if (!config.dailyNoteTemplate) {
     return minimal;
@@ -378,7 +384,7 @@ function appendNewSection(content: string, heading: string, entry: string, eol: 
 }
 
 function upsertSectionAppend(content: string, section: string, entry: string, eol: string): string {
-  const heading = `## ${section}`;
+  const heading = formatHeading({ level: 2, title: section });
   const located = requireDailySection(content, section);
   if (located === "missing") return appendNewSection(content, heading, entry, eol);
   const sectionEnd = located.bodyEnd;
@@ -408,7 +414,7 @@ export async function prependToSectionList(
 }
 
 function upsertSectionListPrepend(content: string, section: string, entry: string, eol: string): string {
-  const heading = `## ${section}`;
+  const heading = formatHeading({ level: 2, title: section });
   const located = requireDailySection(content, section);
   if (located === "missing") return appendNewSection(content, heading, entry, eol);
   const afterHeadingStart = located.heading.end;

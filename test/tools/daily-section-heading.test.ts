@@ -198,6 +198,42 @@ describe("daily section headings over tools/call", () => {
     expect(receipt).toMatchObject({ ok: false, reason: "heading_not_found" });
     expect(readFileSync(file, "utf8")).toBe(note);
   });
+
+  it("writes two Log # entries under the heading the parser reads back", async () => {
+    await client.close();
+    client = await connectClient(vault.path, { ...DEFAULT_CONFIG, workLogSection: "Log #" });
+    const file = writeNote("# Day\n");
+    expect((await call("log_work", "one")).receipt.ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe("# Day\n\n## Log # #\n- one\n");
+    expect((await call("log_work", "two")).receipt.ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe("# Day\n\n## Log # #\n- one\n- two\n\n");
+  });
+
+  it("finds an existing ## Log # # heading on the next call", async () => {
+    await client.close();
+    client = await connectClient(vault.path, { ...DEFAULT_CONFIG, workLogSection: "Log #" });
+    const file = writeNote("## Log # #\n- one\n");
+    expect((await call("log_work", "two")).receipt.ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe("## Log # #\n- one\n- two\n\n");
+  });
+
+  it("still matches Inbox #1, where the hash is not a closing mark", async () => {
+    await client.close();
+    client = await connectClient(vault.path, { ...DEFAULT_CONFIG, workLogSection: "Inbox #1" });
+    const file = writeNote("## Inbox #1\n- one\n");
+    expect((await call("log_work", "two")).receipt.ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe("## Inbox #1\n- one\n- two\n\n");
+  });
+
+  it("writes two capture entries under a Log # section the parser reads back", async () => {
+    await client.close();
+    client = await connectClient(vault.path, { ...DEFAULT_CONFIG, captureSection: "Log #" });
+    const file = writeNote("# Day\n");
+    expect((await call("capture", "one")).receipt.ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe("# Day\n\n## Log # #\n- one\n");
+    expect((await call("capture", "two")).receipt.ok).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe("# Day\n\n## Log # #\n- two\n- one\n");
+  });
 });
 
 describe("daily_review_status heading rule over tools/call", () => {
