@@ -682,12 +682,14 @@ describe("capture and log_work receipts over tools/call", () => {
         const res = await request("tools/call", { name, arguments: { content: "blocked" } });
         expect(res.result?.isError).toBe(true);
         expect(JSON.stringify(res)).not.toContain(vault.path);
-        expect(WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent)).toEqual({
+        const refusal = WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent);
+        expect(refusal).toEqual({
           ok: false,
           reason: "unreadable",
           message: `Note is unreadable: ${relativeDailyPath(vault.path)}`,
           path: relativeDailyPath(vault.path),
         });
+        expect(JSON.parse(res.result?.content[0].text)).toEqual(refusal);
       } finally {
         chmodSync(folder, 0o755);
         await close();
