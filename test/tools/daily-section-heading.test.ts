@@ -4,7 +4,7 @@ import { DEFAULT_CONFIG } from "../../src/vault/config.js";
 import { makeTmpVault } from "../helpers/tmp-vault.js";
 import { dailyNotePath } from "../../src/vault/daily.js";
 import { connectClient } from "../helpers/in-memory-client.js";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 describe("daily section headings over tools/call", () => {
@@ -187,6 +187,79 @@ describe("daily section headings over tools/call", () => {
     const { receipt } = await call("log_work", "Example work");
     expect(receipt.ok).toBe(true);
     expect(readFileSync(file, "utf8")).toBe("## Done Today\n- one\n- Example work\n\n");
+  });
+
+  const writeTemplate = (content: string) => {
+    writeFileSync(path.join(vault.path, DEFAULT_CONFIG.dailyNoteTemplate), content);
+  };
+
+  it("capture refuses a near-miss template without creating today's note", async () => {
+    writeTemplate("# {{date:YYYY-MM-DD}}\n\n## Captures (today)\n\n## Work Log\n");
+    const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+    const { res, receipt } = await call("capture", "Example idea");
+    expect(res.result?.isError).toBe(true);
+    expect(receipt).toMatchObject({ ok: false, reason: "heading_not_found" });
+    if (!receipt.ok) expect(receipt.message).toContain(DEFAULT_CONFIG.dailyNoteTemplate);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("log_work refuses a near-miss template without creating today's note", async () => {
+    writeTemplate("# {{date:YYYY-MM-DD}}\n\n## Captures\n\n## Work Log (today)\n");
+    const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+    const { res, receipt } = await call("log_work", "Example work");
+    expect(res.result?.isError).toBe(true);
+    expect(receipt).toMatchObject({ ok: false, reason: "heading_not_found" });
+    if (!receipt.ok) expect(receipt.message).toContain(DEFAULT_CONFIG.dailyNoteTemplate);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it.each(["capture", "log_work"] as const)("%s refuses a template with two exact headings", async (tool) => {
+    writeTemplate(
+      tool === "capture"
+        ? "# Day\n\n## Captures\n\n## Captures\n\n## Work Log\n"
+        : "# Day\n\n## Captures\n\n## Work Log\n\n## Work Log\n",
+    );
+    const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+    const { res, receipt } = await call(tool, tool === "capture" ? "Example idea" : "Example work");
+    expect(res.result?.isError).toBe(true);
+    expect(receipt).toMatchObject({ ok: false, reason: "duplicate_heading", matchCount: 2 });
+    if (!receipt.ok) expect(receipt.message).toContain(DEFAULT_CONFIG.dailyNoteTemplate);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("capture refuses a template with an unclosed comment and creates no note", async () => {
+    writeTemplate("# Day\n\n## Captures\n<!--\nstill open\n\n## Work Log\n");
+    const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+    const { receipt } = await call("capture", "Example idea");
+    expect(receipt).toMatchObject({ ok: false, reason: "unsupported_edit" });
+    if (!receipt.ok) expect(receipt.message).toContain(DEFAULT_CONFIG.dailyNoteTemplate);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it("log_work still writes when only the Captures heading in the template is a near miss", async () => {
+    writeTemplate("# Day\n\n## Captures (today)\n\n## Work Log\n");
+    const { receipt } = await call("log_work", "Example work");
+    expect(receipt.ok).toBe(true);
+    const text = readFileSync(dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG), "utf8");
+    expect(text).toContain("## Work Log\n- Example work\n");
+  });
+
+  it("keeps the current note refusal when today's note already exists", async () => {
+    writeTemplate("# Day\n\n## Captures (today)\n\n## Work Log\n");
+    const note = "## Captures (today)\n\n## Work Log\n";
+    const file = writeNote(note);
+    const { receipt } = await call("capture", "Example idea");
+    expect(receipt).toMatchObject({ ok: false, reason: "heading_not_found" });
+    if (!receipt.ok) expect(receipt.message).not.toContain(DEFAULT_CONFIG.dailyNoteTemplate);
+    expect(readFileSync(file, "utf8")).toBe(note);
+  });
+
+  it("still adds a missing section when the template has no similar heading", async () => {
+    writeTemplate("# Day\n\n## Work Log\n");
+    const { receipt } = await call("capture", "Example idea");
+    expect(receipt.ok).toBe(true);
+    const text = readFileSync(dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG), "utf8");
+    expect(text).toContain("## Captures\n- Example idea\n");
   });
 
   it("refuses a near miss of the conventions override", async () => {

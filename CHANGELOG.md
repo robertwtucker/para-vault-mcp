@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`capture` and `log_work` refuse a daily-note template they cannot write, without creating today's note.** When today's note does not exist and the template would be refused, the message names the template and no daily note is created. An existing daily note still uses the current note refusals.
 - **`doctor` fails a daily-note template that `capture` or `log_work` would refuse.** Two exact `## Captures` or `## Work Log` headings used to pass. An unclosed comment or code block after the section headings used to pass as well. `doctor` now fails those templates, using the same heading and block rules as the writers. A near miss, a heading only inside a comment or fence, and a missing heading still fail. The fixture and starter vault templates still pass.
 - **`log_work` keeps spaces at the end of the last Work Log line.** When that line ended in spaces, such as `- [ ] `, `- `, or the heading of an empty section, it removed them. It now cuts only the blank lines at the end of the section and leaves the last line as it is. Blank lines after the last entry stay (#181).
 - **`capture` and `log_work` write an LF note with LF line endings.** When `content` used CRLF, an LF note kept those CRLF breaks, and the receipt's `line` and `bytes` counted them. Both tools now change the new entry to LF. A CRLF note still gets CRLF, and a note that mixes both kinds keeps the result it had. The receipt matches what was written (#181).

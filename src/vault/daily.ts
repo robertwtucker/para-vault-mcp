@@ -110,9 +110,14 @@ function requireDailySection(content: string, section: string): Extract<DailySec
   const located = locateDailySection(content, section);
   if (located.ok) return located;
   if (located.reason === "missing") return "missing";
-  if (located.reason === "unsupported_edit") throw new UnsupportedDailyEditError(located.message);
-  if (located.reason === "heading_not_found") throw new DailyHeadingNotFoundError(located.message);
-  throw new DailyDuplicateHeadingError(located.message, located.matchCount ?? 2);
+  throwDailyWriteProblem(located);
+}
+
+function throwDailyWriteProblem(problem: DailyWriteProblem, templateRel?: string): never {
+  const message = templateRel ? `${templateRel}: ${problem.message}` : problem.message;
+  if (problem.reason === "unsupported_edit") throw new UnsupportedDailyEditError(message);
+  if (problem.reason === "heading_not_found") throw new DailyHeadingNotFoundError(message);
+  throw new DailyDuplicateHeadingError(message, problem.matchCount ?? 2);
 }
 
 export function hasSectionHeading(content: string, section: string): boolean {
@@ -264,15 +269,10 @@ export interface SectionWriteResult {
   line: string;
 }
 
-export async function ensureDailyNote(
-  vaultPath: string,
-  date: Date,
-  config: VaultConfig,
-): Promise<EnsureDailyNoteResult> {
-  const file = dailyNotePath(vaultPath, date, config);
+async function dailyNotePresent(vaultPath: string, file: string): Promise<boolean> {
   try {
     await stat(file);
-    return { path: file, created: false };
+    return true;
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     // ENOENT/ENOTDIR mean the note is missing. Any other stat error, such as
@@ -280,9 +280,45 @@ export async function ensureDailyNote(
     if (code !== "ENOENT" && code !== "ENOTDIR") {
       throw new UnreadableDailyNoteError(toVaultRelative(vaultPath, file));
     }
+    return false;
   }
+}
+
+export async function ensureDailyNote(
+  vaultPath: string,
+  date: Date,
+  config: VaultConfig,
+): Promise<EnsureDailyNoteResult> {
+  const file = dailyNotePath(vaultPath, date, config);
+  if (await dailyNotePresent(vaultPath, file)) return { path: file, created: false };
   await mkdir(path.dirname(file), { recursive: true });
   const content = await renderTemplate(vaultPath, date, config);
+  await atomicWrite(file, content);
+  return { path: file, created: true };
+}
+
+/**
+ * Creates today's note from the template unless capture or log_work would
+ * refuse that rendered note. A refusal names the template and writes nothing.
+ */
+async function ensureDailyNoteForWrite(
+  vaultPath: string,
+  date: Date,
+  config: VaultConfig,
+  section: string,
+): Promise<EnsureDailyNoteResult> {
+  const file = dailyNotePath(vaultPath, date, config);
+  if (await dailyNotePresent(vaultPath, file)) return { path: file, created: false };
+  const template = await readConfiguredTemplate(vaultPath, config);
+  const content =
+    template === undefined
+      ? await renderTemplate(vaultPath, date, config)
+      : expandTemplatePlaceholders(template, date, dailyNoteTitle(date, config));
+  if (template !== undefined) {
+    const problem = dailySectionWriteProblem(content, section);
+    if (problem) throwDailyWriteProblem(problem, config.dailyNoteTemplate);
+  }
+  await mkdir(path.dirname(file), { recursive: true });
   await atomicWrite(file, content);
   return { path: file, created: true };
 }
@@ -324,6 +360,15 @@ function formatMoment(date: Date, momentFormat: string): string {
   return format(date, translated.format);
 }
 
+async function readConfiguredTemplate(vaultPath: string, config: VaultConfig): Promise<string | undefined> {
+  if (!config.dailyNoteTemplate) return undefined;
+  try {
+    return await readFile(path.join(vaultPath, config.dailyNoteTemplate), "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
 async function renderTemplate(vaultPath: string, date: Date, config: VaultConfig): Promise<string> {
   const ymd = format(date, "yyyy-MM-dd");
   const dddd = format(date, "EEEE");
@@ -331,17 +376,8 @@ async function renderTemplate(vaultPath: string, date: Date, config: VaultConfig
   const minimal =
     `---\ntype: daily\ncreated: "${ymd}"\ntags: [daily]\n---\n\n# ${ymd} — ${dddd}\n\n${formatHeading({ level: 2, title: config.captureSection })}\n\n${formatHeading({ level: 2, title: config.workLogSection })}\n`;
 
-  if (!config.dailyNoteTemplate) {
-    return minimal;
-  }
-
-  const tplPath = path.join(vaultPath, config.dailyNoteTemplate);
-  let template: string;
-  try {
-    template = await readFile(tplPath, "utf8");
-  } catch {
-    return minimal;
-  }
+  const template = await readConfiguredTemplate(vaultPath, config);
+  if (template === undefined) return minimal;
   return expandTemplatePlaceholders(template, date, title);
 }
 
@@ -392,7 +428,7 @@ export async function appendToSection(
 ): Promise<SectionWriteResult> {
   const file = dailyNotePath(vaultPath, date, config);
   return withFileLock(file, async () => {
-    const ensured = await ensureDailyNote(vaultPath, date, config);
+    const ensured = await ensureDailyNoteForWrite(vaultPath, date, config, section);
     const content = await readForEdit(vaultPath, file);
     const eol = noteLineEnding(content);
     const entry = withLineEnding(line, content);
@@ -454,7 +490,7 @@ export async function prependToSectionList(
 ): Promise<SectionWriteResult> {
   const file = dailyNotePath(vaultPath, date, config);
   return withFileLock(file, async () => {
-    const ensured = await ensureDailyNote(vaultPath, date, config);
+    const ensured = await ensureDailyNoteForWrite(vaultPath, date, config, section);
     const content = await readForEdit(vaultPath, file);
     const eol = noteLineEnding(content);
     const entry = withLineEnding(line, content);
