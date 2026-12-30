@@ -23,7 +23,7 @@ export const editSectionInputSchema = {
     ),
   heading: z
     .string()
-    .describe("ATX heading such as `## Log`, or a bare title such as `Log`."),
+    .describe("ATX heading such as `## Log`, or a bare title such as `Log`. Leading whitespace is ignored."),
   mode: z.enum(["append", "prepend", "replace"]).describe("How to change the section body."),
   content: z
     .string()

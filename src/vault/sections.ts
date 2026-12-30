@@ -66,7 +66,7 @@ export function parseHeadingInput(heading: string, level?: number): HeadingParse
     return { ok: false, message: "Heading level must be an integer from 1 to 6." };
   }
 
-  const atx = heading.match(/^(#{1,6})([ \t]+)(.*)$/);
+  const atx = heading.trimStart().match(/^(#{1,6})([ \t]+)(.*)$/);
   if (atx) {
     const marks = atx[1]!.length;
     const title = normalizeHeadingTitle(atx[3]!);
