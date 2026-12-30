@@ -260,6 +260,46 @@ describe("capture over tools/call", () => {
       "## Captures\n<!--\nthoughts\n## Notes\n-->\n- Example idea\n- one\n\n## Work Log\n",
     ],
     [
+      "a closed comment with a blank line before ## Notes",
+      "## Captures\n<!--\n\n## Notes\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\n\n## Notes\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a closed comment whose closer is notes -->",
+      "## Captures\n<!--\n## Notes\nnotes -->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\n## Notes\nnotes -->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a closed comment whose closer is thoughts -->",
+      "## Captures\n<!--\n## not a heading\nthoughts -->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\n## not a heading\nthoughts -->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a closed comment with a blank line before ## not a heading",
+      "## Captures\n<!--\n\n## not a heading\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\n\n## not a heading\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a closed comment with a blank line before an inner ## Work Log",
+      "## Captures\n<!--\n\n## Work Log\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\n\n## Work Log\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a closed fence with a blank line before the inner heading",
+      "## Captures\n```\n\n## not a heading\n- code\n```\n- one\n\n## Work Log\n",
+      "## Captures\n```\n\n## not a heading\n- code\n```\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a closed comment whose inner ## Notes follows another line",
+      "## Captures\n<!--\nstill open\n## Notes\nnotes -->\n\n## Work Log\n",
+      "## Captures\n<!--\nstill open\n## Notes\nnotes -->\n- Example idea\n\n## Work Log\n",
+    ],
+    [
+      "a closed fence whose inner ## Notes follows another line",
+      "## Captures\n```\nstill open\n## Notes\n```\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\n```\nstill open\n## Notes\n```\n\n## Work Log\n",
+    ],
+    [
       "a list line inside a backtick code block",
       "## Captures\n```md\n- code\n```\n- one\n",
       "## Captures\n```md\n- code\n```\n- Example idea\n- one\n",
@@ -454,14 +494,6 @@ describe("capture over tools/call", () => {
     [
       "a bare closer after ## Notes",
       "## Captures\n<!--\nstill open\n\n## Notes\n-->\n\n## Work Log\n",
-    ],
-    [
-      "an open comment closed after ## Notes with no blank line",
-      "## Captures\n<!--\nstill open\n## Notes\nnotes -->\n\n## Work Log\n",
-    ],
-    [
-      "an open fence closed after ## Notes with no blank line",
-      "## Captures\n```\nstill open\n## Notes\n```\n\n## Work Log\n",
     ],
     [
       "an open comment closed after ## Notes, with CRLF",

@@ -453,8 +453,10 @@ function captureSectionEnd(content: string, afterHeadingStart: number): number {
 
 /**
  * A `## ` line stays inside an open block only when that block closes before the next heading.
- * Any other `## ` line ends Captures, including a heading that is not Work Log or End-of-Day Check.
+ * A blank line does not end the block. A comment closes at `-->`, even when other text is on that line.
  * A closer written on the heading line does not keep that heading inside the comment.
+ * A `## ` line after block text and a blank line is the next heading, and Captures ends there
+ * while the block is still open.
  */
 function headingStaysInsideBlock(
   content: string,
@@ -466,57 +468,33 @@ function headingStaysInsideBlock(
   const headingEnd = content.indexOf("\n", headingStart);
   const heading = lineText(content.slice(headingStart, headingEnd === -1 ? content.length : headingEnd));
   if (inComment && heading.includes("-->")) return false;
-  // A blank line before the `## ` line means that line is the next heading, not block text.
-  if (previousLineBlank(content, headingStart)) return false;
-  if (!blockClosesBeforeNextHeading(content, from, fence, inComment)) return false;
-  if (inComment) return commentCloserIsOwnLine(content, from);
-  return !fenceEndsAtHeading(content, from, fence);
+  if (headingFollowsBlockTextAndBlank(content, headingStart)) return false;
+  return blockClosesBeforeNextHeading(content, from, fence, inComment);
 }
 
-/** The comment closes on a line that is only `-->`, before another `## ` line. */
-function commentCloserIsOwnLine(content: string, from: number): boolean {
-  let start = from;
-  while (start < content.length) {
-    const newline = content.indexOf("\n", start);
-    const text = lineText(content.slice(start, newline === -1 ? content.length : newline));
-    if (text.trim() === "-->") return true;
-    if (text.includes("-->") || /^##\s/.test(text)) return false;
-    start = newline === -1 ? content.length : newline + 1;
+/**
+ * True when a blank line sits between earlier block text and this `## ` line.
+ * A blank line right after the opener is still inside the block.
+ */
+function headingFollowsBlockTextAndBlank(content: string, headingStart: number): boolean {
+  let lineEnd = headingStart - 1;
+  let sawBlank = false;
+  while (lineEnd > 0) {
+    const lineStart = content.lastIndexOf("\n", lineEnd - 1) + 1;
+    const text = lineText(content.slice(lineStart, lineEnd));
+    if (text.trim() === "") {
+      sawBlank = true;
+      lineEnd = lineStart - 1;
+      continue;
+    }
+    if (!sawBlank) return false;
+    if (text.trimStart().startsWith("<!--") || openFence(text)) return false;
+    return true;
   }
   return false;
 }
 
-/**
- * The fence closer is the next line and nothing but blank lines follows it
- * before the next heading. That shape ends the section at the heading.
- */
-function fenceEndsAtHeading(
-  content: string,
-  from: number,
-  fence: { char: string; length: number } | undefined,
-): boolean {
-  if (!fence) return false;
-  const newline = content.indexOf("\n", from);
-  const next = lineText(content.slice(from, newline === -1 ? content.length : newline));
-  if (!closesFence(next, fence)) return false;
-  let start = newline === -1 ? content.length : newline + 1;
-  while (start < content.length) {
-    const lineEnd = content.indexOf("\n", start);
-    const text = lineText(content.slice(start, lineEnd === -1 ? content.length : lineEnd));
-    if (/^##\s/.test(text)) return true;
-    if (text.trim() !== "") return false;
-    start = lineEnd === -1 ? content.length : lineEnd + 1;
-  }
-  return true;
-}
-
-function previousLineBlank(content: string, headingStart: number): boolean {
-  const previousBreak = content.lastIndexOf("\n", headingStart - 2);
-  const previous = lineText(content.slice(previousBreak + 1, headingStart - 1));
-  return previous.trim() === "";
-}
-
-/** True when the open block closes before another `## ` line. */
+/** True when the open block closes before another `## ` line. Blank lines stay inside the block. */
 function blockClosesBeforeNextHeading(
   content: string,
   from: number,
