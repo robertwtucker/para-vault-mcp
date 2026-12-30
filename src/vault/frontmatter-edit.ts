@@ -52,7 +52,10 @@ export function editFrontmatter(
     const eol = detectEol(raw);
     const block = renderNewBlock(set, eol);
     const bom = locatedPrefix(raw);
-    return { ok: true, text: bom + block + raw.slice(bom.length), changedKeys: Object.keys(set) };
+    const text = bom + block + raw.slice(bom.length);
+    const unread = refuseUnreadSet(text, set, true);
+    if (unread) return unread;
+    return { ok: true, text, changedKeys: Object.keys(set) };
   }
 
   const lines = splitLines(located.inner);
@@ -143,7 +146,45 @@ export function editFrontmatter(
       "The text between the opening and closing --- lines is not a set of YAML keys, so the edit was refused and the file was left unchanged.",
     );
   }
+  const unread = refuseUnreadSet(text, set, originalIsKeys, reparsed.data);
+  if (unread) return unread;
   return { ok: true, text, changedKeys: changed };
+}
+
+function refuseUnreadSet(
+  text: string,
+  set: Record<string, FrontmatterValue>,
+  originalIsKeys: boolean,
+  parsed?: Record<string, unknown>,
+): Extract<FrontmatterEditResult, { ok: false }> | undefined {
+  const data = parsed ?? parseFrontmatter(stripBom(text)).data;
+  const mismatched = Object.keys(set).filter(
+    (key) => !Object.hasOwn(data, key) || !sameFrontmatterValue(data[key], set[key]!),
+  );
+  if (mismatched.length === 0) return undefined;
+  const named = mismatched.map((key) => JSON.stringify(key)).join(", ");
+  const noun = mismatched.length === 1 ? "Key" : "Keys";
+  const verb = mismatched.length === 1 ? "does" : "do";
+  return refuse(
+    originalIsKeys ? "unsupported_edit" : "invalid_frontmatter",
+    `${noun} ${named} ${verb} not read back as given, so the file was left unchanged.`,
+  );
+}
+
+function sameFrontmatterValue(parsed: unknown, requested: FrontmatterValue): boolean {
+  if (requested === null || typeof requested !== "object") return Object.is(parsed, requested);
+  if (Array.isArray(requested)) {
+    if (!Array.isArray(parsed) || parsed.length !== requested.length) return false;
+    return requested.every((item, index) => sameFrontmatterValue(parsed[index], item));
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+  const parsedRecord = parsed as Record<string, unknown>;
+  const requestedKeys = Object.keys(requested);
+  if (Object.keys(parsedRecord).length !== requestedKeys.length) return false;
+  return requestedKeys.every(
+    (key) =>
+      Object.hasOwn(parsedRecord, key) && sameFrontmatterValue(parsedRecord[key], requested[key]!),
+  );
 }
 
 function locateFrontmatter(raw: string):
