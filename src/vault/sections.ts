@@ -100,15 +100,26 @@ export function parseHeadingInput(heading: string, level?: number): HeadingParse
 export function findAtxHeadings(raw: string, bodyStart: number): AtxHeading[] {
   const headings: AtxHeading[] = [];
   let fence: { char: string; length: number } | undefined;
+  let inComment = false;
   for (const line of iterateLines(raw, bodyStart)) {
     if (fence) {
       if (closesFence(line.text, fence)) fence = undefined;
+      continue;
+    }
+    if (inComment) {
+      if (line.text.includes("-->")) inComment = false;
       continue;
     }
     const opened = openFence(line.text);
     if (opened) {
       fence = opened;
       continue;
+    }
+    const commentAt = line.text.indexOf("<!--");
+    if (commentAt !== -1) {
+      const closedHere = line.text.indexOf("-->", commentAt + 4) !== -1;
+      if (!closedHere) inComment = true;
+      if (line.text.trimStart().startsWith("<!--") || !closedHere) continue;
     }
     const heading = parseAtxLine(line.text);
     if (heading) {
@@ -121,6 +132,47 @@ export function findAtxHeadings(raw: string, bodyStart: number): AtxHeading[] {
     }
   }
   return headings;
+}
+
+/** Why a comment or code block cannot be skipped, or undefined when each one is closed. */
+export function unsupportedMarkdownProblem(raw: string): string | undefined {
+  let fence: { char: string; length: number; line: number } | undefined;
+  let commentLine: number | undefined;
+  for (const line of iterateLines(raw, noteBodyStart(raw))) {
+    if (fence) {
+      if (closesFence(line.text, fence)) fence = undefined;
+      continue;
+    }
+    if (commentLine !== undefined) {
+      // A closer on a heading line does not keep that heading inside the comment,
+      // and it does not close the comment for a write that must stay in the section.
+      if (parseAtxLine(line.text) && line.text.includes("-->")) {
+        return `Line ${commentLine} starts a comment that is not closed. Close it with \`-->\`, then retry.`;
+      }
+      if (line.text.includes("-->")) commentLine = undefined;
+      continue;
+    }
+    const opened = openFence(line.text);
+    if (opened) {
+      fence = { ...opened, line: line.number };
+      continue;
+    }
+    const commentAt = line.text.indexOf("<!--");
+    if (commentAt === -1) continue;
+    const ownLine = line.text.trimStart().startsWith("<!--");
+    const closedHere = line.text.indexOf("-->", commentAt + 4) !== -1;
+    if (!ownLine && !closedHere) {
+      return `Line ${line.number} has a comment that starts after other text and continues onto the next line. Put the comment on its own line and close it, then retry.`;
+    }
+    if (!closedHere) commentLine = line.number;
+  }
+  if (commentLine !== undefined) {
+    return `Line ${commentLine} starts a comment that is not closed. Close it with \`-->\`, then retry.`;
+  }
+  if (fence !== undefined) {
+    return `Line ${fence.line} starts a code block that is not closed. Close it with a matching fence, then retry.`;
+  }
+  return undefined;
 }
 
 export function locateSection(raw: string, spec: HeadingSpec): SectionLocate {
