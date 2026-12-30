@@ -18,6 +18,7 @@ export type RefusalReason =
   | "duplicate_heading"
   | "match_not_found"
   | "multiple_matches"
+  | "multiple_projects"
   | "frontmatter_overlap";
 
 export function refusalNote(reasons: readonly RefusalReason[]): string {
@@ -100,6 +101,30 @@ export const PATCH_NOTE_OUTPUT_SCHEMA = z.discriminatedUnion("ok", [
   refusalSchema,
 ]);
 
+export const nextActionNamedSuccessSchema = z.looseObject({
+  name: z.string(),
+  nextAction: z.string().nullable(),
+});
+
+export const nextActionListItemSchema = z.looseObject({
+  name: z.string(),
+  status: z.string().optional(),
+  nextAction: z.string().nullable(),
+  readError: z.string().optional(),
+});
+
+export const nextActionListSuccessSchema = z.looseObject({
+  projects: z.array(nextActionListItemSchema),
+});
+
+// All three branches are objects, so the 2025-11-25 wire keeps an object
+// outputSchema root. reason stays a plain string on the shared refusal.
+export const NEXT_ACTION_OUTPUT_SCHEMA = z.union([
+  nextActionNamedSuccessSchema,
+  nextActionListSuccessSchema,
+  refusalSchema,
+]);
+
 // Loose schemas infer an index signature, which would let a handler send a
 // misspelled field unnoticed.
 type KnownFields<T> = { [K in keyof T as string extends K ? never : K]: T[K] };
@@ -114,6 +139,10 @@ export type EditSectionSuccess = KnownFields<z.infer<typeof editSectionSuccessSc
 export type EditSectionOutput = z.infer<typeof EDIT_SECTION_OUTPUT_SCHEMA>;
 export type PatchNoteSuccess = KnownFields<z.infer<typeof patchNoteSuccessSchema>>;
 export type PatchNoteOutput = z.infer<typeof PATCH_NOTE_OUTPUT_SCHEMA>;
+export type NextActionNamedSuccess = KnownFields<z.infer<typeof nextActionNamedSuccessSchema>>;
+export type NextActionListItem = KnownFields<z.infer<typeof nextActionListItemSchema>>;
+export type NextActionListSuccess = KnownFields<z.infer<typeof nextActionListSuccessSchema>>;
+export type NextActionOutput = z.infer<typeof NEXT_ACTION_OUTPUT_SCHEMA>;
 
 export type Refusal<Reason extends RefusalReason = RefusalReason> = Omit<
   KnownFields<z.infer<typeof refusalSchema>>,

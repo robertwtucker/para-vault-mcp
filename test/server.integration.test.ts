@@ -620,6 +620,8 @@ describe("capture and log_work receipts over tools/call", () => {
         expect(tool.outputSchema).toBeDefined();
         expect(tool.annotations?.readOnlyHint).toBe(false);
         expect(tool.annotations?.destructiveHint).toBe(true);
+      } else if (tool.name === "next_action") {
+        expect(tool.outputSchema).toBeDefined();
       } else {
         expect(tool.outputSchema).toBeUndefined();
       }
@@ -841,7 +843,7 @@ describe("project tools over tools/call", () => {
       nextAction: "Follow up with legal",
     });
     const all = await request("tools/call", { name: "next_action", arguments: {} });
-    expect(JSON.parse(all.result?.content[0].text)).toEqual(
+    expect(JSON.parse(all.result?.content[0].text).projects).toEqual(
       expect.arrayContaining([
         { name: "Bare Project", nextAction: null },
         { name: "Sample Active", status: "active", nextAction: "Write the failing test" },
