@@ -59,7 +59,7 @@ export function parseHeadingInput(heading: string, level?: number): HeadingParse
   if (heading.length === 0) {
     return { ok: false, message: "Heading must be a non-empty title or ATX heading." };
   }
-  if (heading.includes("\n") || heading.includes("\r")) {
+  if (/[\n\r\u2028\u2029]/.test(heading)) {
     return { ok: false, message: "Heading must not contain a line break." };
   }
   if (level !== undefined && (!Number.isInteger(level) || level < 1 || level > 6)) {
@@ -85,6 +85,14 @@ export function parseHeadingInput(heading: string, level?: number): HeadingParse
   const title = heading.trim();
   if (hasNoTitleText(title)) {
     return { ok: false, message: "Heading title must be non-empty." };
+  }
+  // Markdown needs a space or tab after the marks, so `##Log` is a plain title
+  // unless it is refused. One `#` right before the text, as in `#tag`, stays a title.
+  if (/^#(#|\s)/.test(title)) {
+    return {
+      ok: false,
+      message: "# marks need a space or tab after them, as in `## Log`.",
+    };
   }
   return { ok: true, level: level ?? 2, title };
 }

@@ -491,6 +491,80 @@ describe("edit_section over tools/call", () => {
         }
       });
     });
+
+    describe("# marks without a space or tab after them", () => {
+      it.each(["##Log", "##\u00a0Log", "#\u00a0Log", " ##Log", "#######Log", "####### Log"])(
+        "refuses %j and leaves the note unchanged",
+        async (heading) => {
+          const note = "## Log\n- one\n";
+          for (const mode of ["append", "prepend", "replace"]) {
+            for (const args of [{}, { create_if_missing: true }, { level: 3 }, { level: 3, create_if_missing: true }]) {
+              const refused = await edit(note, { heading, mode, ...args });
+              expect(refused.receipt).toMatchObject({ ok: false, reason: "invalid_input" });
+              if (refused.receipt.ok) throw new Error("expected a refusal");
+              expect(refused.receipt.message).toMatch(/# marks need a space or tab after them/);
+              expect(refused.note).toBe(note);
+            }
+          }
+        },
+      );
+
+      it("still refuses ##Log when the note already has ## ##Log", async () => {
+        const note = "## Log\n- one\n\n## ##Log\n- two\n";
+        const refused = await edit(note, { heading: "##Log", create_if_missing: true });
+        expect(refused.receipt).toMatchObject({ ok: false, reason: "invalid_input" });
+        expect(refused.note).toBe(note);
+
+        const edited = await edit(note, { heading: "## ##Log" });
+        expect(edited.receipt).toMatchObject({ ok: true, heading: "## ##Log", createdHeading: false });
+        expect(edited.note).toBe("## Log\n- one\n\n## ##Log\n- two\n- new\n");
+      });
+    });
+
+    describe("a line separator in heading", () => {
+      it.each(["## Log\u2028", "## Log\u2029", "### Fresh\u2028", "Log\u2028", "Log\u2028more"])(
+        "refuses %j and leaves the note unchanged",
+        async (heading) => {
+          const note = "## Log\n- one\n";
+          for (const mode of ["append", "prepend", "replace"]) {
+            for (const args of [{}, { create_if_missing: true }, { level: 3 }, { level: 3, create_if_missing: true }]) {
+              const refused = await edit(note, { heading, mode, ...args });
+              expect(refused.receipt).toMatchObject({ ok: false, reason: "invalid_input" });
+              expect(refused.note).toBe(note);
+            }
+          }
+        },
+      );
+    });
+
+    describe("titles that still name a heading", () => {
+      it.each([
+        ["#tag", "## #tag"],
+        ["#1", "## #1"],
+        ["C#", "## C#"],
+      ])("reads %j as a plain title", async (heading, line) => {
+        const note = "## Log\n- one\n";
+        const missing = await edit(note, { heading });
+        expect(missing.receipt).toMatchObject({ ok: false, reason: "heading_not_found" });
+        expect(missing.note).toBe(note);
+
+        const added = await edit(note, { heading, create_if_missing: true });
+        expect(added.receipt).toMatchObject({ ok: true, heading: line, createdHeading: true });
+        expect(added.note).toBe(`## Log\n- one\n${line}\n- new\n`);
+      });
+
+      it("still edits ## #tag with ## #tag", async () => {
+        const edited = await edit("## Log\n- one\n\n## #tag\n- two\n", { heading: "## #tag" });
+        expect(edited.receipt).toMatchObject({ ok: true, heading: "## #tag", createdHeading: false });
+        expect(edited.note).toBe("## Log\n- one\n\n## #tag\n- two\n- new\n");
+      });
+
+      it.each(["## \u00a0Log", "## Log\u00a0"])("still edits ## Log with %j", async (heading) => {
+        const edited = await edit("## Log\n- one\n", { heading });
+        expect(edited.receipt).toMatchObject({ ok: true, heading: "## Log", createdHeading: false });
+        expect(edited.note).toBe("## Log\n- one\n- new\n");
+      });
+    });
   });
 
   describe("a heading with no title ends a section", () => {
