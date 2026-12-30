@@ -126,7 +126,7 @@ OBSIDIAN_VAULT_PATH='<exact value from your MCP client config>' \
   npx -y @robertwtucker/para-vault-mcp@latest doctor
 ```
 
-It runs read-only checks (Node version, vault path, conventions file, projects folder, daily-note template, Obsidian Daily Notes settings, inbox), prints a one-line fix under each failure, and exits non-zero if anything fails. The template check fails a missing `## Captures` or `## Work Log` heading, and it fails a daily-note template that `capture` or `log_work` would refuse: a near miss, two exact headings, or an unclosed comment or code block. Warnings, such as "defaults in use", don't fail the run. Copy the path from the client config rather than retyping it: that value is the one the server will see.
+It runs read-only checks (Node version, vault path, conventions file, projects folder, daily-note template, Obsidian Daily Notes settings, inbox), prints a one-line fix under each failure, and exits non-zero if anything fails. The template check uses the configured section names, and `Captures` and `Work Log` when conventions are absent. It fails a missing heading for either name, and it fails a daily-note template that `capture` or `log_work` would refuse: a near miss, two exact headings, or an unclosed comment or code block. Warnings, such as "defaults in use", don't fail the run. Copy the path from the client config rather than retyping it: that value is the one the server will see.
 
 ### From source (contributors)
 
@@ -229,7 +229,7 @@ These rules match what the tools do today. A refused call leaves the note unchan
 4. **Comments and code blocks.** Headings inside a closed comment or fenced code block are ignored. `capture` and `log_work` refuse an unclosed comment or code block, or a comment that starts partway through a line and runs on, with `unsupported_edit`.
 5. **Naming a heading.** In `edit_section`, write `## Log`, or `Log` for level 2. Leading whitespace is ignored. `##Log` is refused.
 6. **One exact match.** `edit_section` matches the title exactly and only once. A missing heading is refused unless `create_if_missing` is true.
-7. **Checked before saving.** New daily-note text cannot leave a comment or code block open. A frontmatter value set by `update_frontmatter` must read back as given. Otherwise the call is refused.
+7. **Frontmatter read-back.** A frontmatter value set by `update_frontmatter` must read back as given. Otherwise the call is refused and the file stays unchanged.
 
 `doctor` uses the same heading and block rules as `capture` and `log_work` when it checks the daily-note template.
 
