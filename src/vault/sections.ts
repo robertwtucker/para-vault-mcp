@@ -251,11 +251,11 @@ export function formatHeading(spec: HeadingSpec): string {
 }
 
 function parseAtxLine(line: string): { level: number; title: string } | undefined {
-  const match = line.match(/^( {0,3})(#{1,6})([ \t]+)(.*)$/);
+  // A heading with no title, such as `##`, still ends a section. Callers cannot
+  // name it: parseHeadingInput refuses an empty title.
+  const match = line.match(/^( {0,3})(#{1,6})(?:[ \t]+(.*)|[ \t]*)$/);
   if (!match) return undefined;
-  const title = normalizeHeadingTitle(match[4]!);
-  if (title.length === 0) return undefined;
-  return { level: match[2]!.length, title };
+  return { level: match[2]!.length, title: normalizeHeadingTitle(match[3] ?? "") };
 }
 
 function hasNoTitleText(title: string): boolean {
