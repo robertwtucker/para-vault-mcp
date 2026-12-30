@@ -354,6 +354,69 @@ describe("edit_section over tools/call", () => {
     });
   });
 
+  describe("how heading is read", () => {
+    const NOTE = "1-Projects/Example Project/Notes.md";
+    let file: string;
+    let client: Awaited<ReturnType<typeof connectClient>>;
+    beforeEach(async () => {
+      vault = makeTmpVault();
+      file = path.join(vault.path, NOTE);
+      mkdirSync(path.dirname(file), { recursive: true });
+      client = await connectClient(vault.path);
+    });
+    afterEach(() => client.close());
+
+    const edit = async (note: string, args: Record<string, unknown>) => {
+      writeFileSync(file, note);
+      const res = await client.request("tools/call", {
+        name: "edit_section",
+        arguments: { path: NOTE, mode: "append", content: "- new", ...args },
+      });
+      const receipt = receiptOf(res);
+      expect(res.result?.isError === true).toBe(!receipt.ok);
+      return { receipt, note: readFileSync(file, "utf8") };
+    };
+
+    describe("whitespace before the # marks", () => {
+      it.each([" ", "  ", "   ", "    ", "\t", " \t  ", "\u00a0"])("edits the existing heading after %j", async (indent) => {
+        for (const args of [{}, { create_if_missing: true }, { level: 2 }, { level: 2, create_if_missing: true }]) {
+          const edited = await edit("## Log\n- one\n", { heading: `${indent}## Log`, ...args });
+          expect(edited.receipt).toMatchObject({ ok: true, heading: "## Log", createdHeading: false });
+          expect(edited.note).toBe("## Log\n- one\n- new\n");
+        }
+      });
+
+      it("refuses a level that differs from the marks", async () => {
+        for (const args of [{}, { create_if_missing: true }]) {
+          const refused = await edit("## Log\n- one\n", { heading: " ## Log", level: 3, ...args });
+          expect(refused.receipt).toMatchObject({ ok: false, reason: "invalid_input" });
+          expect(refused.note).toBe("## Log\n- one\n");
+        }
+      });
+
+      it("adds a missing heading at the level of the marks", async () => {
+        const added = await edit("## Log\n- one\n", { heading: " ### Fresh", create_if_missing: true });
+        expect(added.receipt).toMatchObject({ ok: true, heading: "### Fresh", createdHeading: true });
+        expect(added.note).toBe("## Log\n- one\n### Fresh\n- new\n");
+      });
+
+      it("still finds a title that starts with # marks", async () => {
+        const edited = await edit("## Log\n- one\n\n## ## Log\n- two\n", { heading: "## ## Log" });
+        expect(edited.receipt).toMatchObject({ ok: true, heading: "## ## Log", createdHeading: false });
+        expect(edited.note).toBe("## Log\n- one\n\n## ## Log\n- two\n- new\n");
+      });
+
+      it.each(["    ", "\t"])("does not match a line in the note that starts with %j", async (indent) => {
+        const note = `${indent}## Log\n- one\n`;
+        for (const heading of ["## Log", `${indent}## Log`]) {
+          const refused = await edit(note, { heading });
+          expect(refused.receipt).toMatchObject({ ok: false, reason: "heading_not_found" });
+          expect(refused.note).toBe(note);
+        }
+      });
+    });
+  });
+
   it("refuses duplicate headings and ignores headings that appear only in fences or frontmatter", async () => {
     vault = makeTmpVault();
     const rel = "note.md";
