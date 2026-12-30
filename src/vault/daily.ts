@@ -453,10 +453,8 @@ function captureSectionEnd(content: string, afterHeadingStart: number): number {
 
 /**
  * A `## ` line stays inside an open block only when that block closes before the next heading.
- * A blank line does not end the block. A comment closes at `-->`, even when other text is on that line.
+ * A blank line anywhere inside the block does not end it. A comment closes at `-->`, even when other text is on that line.
  * A closer written on the heading line does not keep that heading inside the comment.
- * A `## ` line after block text and a blank line is the next heading, and Captures ends there
- * while the block is still open.
  */
 function headingStaysInsideBlock(
   content: string,
@@ -468,30 +466,7 @@ function headingStaysInsideBlock(
   const headingEnd = content.indexOf("\n", headingStart);
   const heading = lineText(content.slice(headingStart, headingEnd === -1 ? content.length : headingEnd));
   if (inComment && heading.includes("-->")) return false;
-  if (headingFollowsBlockTextAndBlank(content, headingStart)) return false;
   return blockClosesBeforeNextHeading(content, from, fence, inComment);
-}
-
-/**
- * True when a blank line sits between earlier block text and this `## ` line.
- * A blank line right after the opener is still inside the block.
- */
-function headingFollowsBlockTextAndBlank(content: string, headingStart: number): boolean {
-  let lineEnd = headingStart - 1;
-  let sawBlank = false;
-  while (lineEnd > 0) {
-    const lineStart = content.lastIndexOf("\n", lineEnd - 1) + 1;
-    const text = lineText(content.slice(lineStart, lineEnd));
-    if (text.trim() === "") {
-      sawBlank = true;
-      lineEnd = lineStart - 1;
-      continue;
-    }
-    if (!sawBlank) return false;
-    if (text.trimStart().startsWith("<!--") || openFence(text)) return false;
-    return true;
-  }
-  return false;
 }
 
 /** True when the open block closes before another `## ` line. Blank lines stay inside the block. */
