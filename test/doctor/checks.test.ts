@@ -102,6 +102,23 @@ describe("doctor vault checks", () => {
       expect(results.some((r) => r.status === "fail" && /## Captures/.test(r.label))).toBe(true);
     });
 
+    it("fails a template with two exact Captures headings", async () => {
+      writeFileSync(
+        templatePath(),
+        readFileSync(templatePath(), "utf8").replace("## Captures\n", "## Captures\n\n## Captures\n"),
+      );
+      const results = await checkTemplate(vault.path, DEFAULT_CONFIG);
+      expect(results.some((r) => r.status === "fail" && /2 headings matched ## Captures/.test(r.label))).toBe(
+        true,
+      );
+    });
+
+    it("fails a template with an unclosed comment after the section headings", async () => {
+      writeFileSync(templatePath(), readFileSync(templatePath(), "utf8") + "\n<!--\nstill open\n");
+      const results = await checkTemplate(vault.path, DEFAULT_CONFIG);
+      expect(results.some((r) => r.status === "fail" && /comment that is not closed/.test(r.label))).toBe(true);
+    });
+
     it("finds headings in a template with CRLF line endings", async () => {
       writeFileSync(templatePath(), readFileSync(templatePath(), "utf8").replace(/\n/g, "\r\n"));
       const results = await checkTemplate(vault.path, DEFAULT_CONFIG);

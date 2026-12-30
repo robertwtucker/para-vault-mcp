@@ -119,6 +119,33 @@ export function hasSectionHeading(content: string, section: string): boolean {
   return findSectionHeading(content, section) !== -1;
 }
 
+type DailyWriteProblem = Extract<DailySectionLocate, { ok: false; reason: "heading_not_found" | "duplicate_heading" | "unsupported_edit" }>;
+
+/**
+ * Why capture or log_work would refuse this note for `section`. A missing
+ * heading is not a refusal: the writers add that section.
+ */
+export function dailySectionWriteProblem(content: string, section: string): DailyWriteProblem | undefined {
+  const located = locateDailySection(content, section);
+  if (located.ok || located.reason === "missing") return undefined;
+  return located;
+}
+
+/**
+ * Why capture or log_work would refuse a daily note rendered from this
+ * template. Checks the same heading and block rules the writers use.
+ */
+export function dailyTemplateWriteProblem(
+  content: string,
+  config: Pick<VaultConfig, "captureSection" | "workLogSection">,
+): (DailyWriteProblem & { section: string }) | undefined {
+  for (const section of [config.captureSection, config.workLogSection]) {
+    const problem = dailySectionWriteProblem(content, section);
+    if (problem) return { ...problem, section };
+  }
+  return undefined;
+}
+
 export interface BodyEnvelope {
   content: string;
   truncated: boolean;
