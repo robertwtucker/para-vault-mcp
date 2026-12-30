@@ -283,6 +283,160 @@ describe("update_frontmatter over tools/call", () => {
     await close();
   });
 
+  it.each([
+    [
+      "several keys on one line",
+      "{status: active, area: x}",
+      { status: "waiting" },
+      "more than one key on a single line",
+    ],
+    [
+      "an inline comment with a multiline value",
+      "tags: x # note",
+      { tags: ["a", "b"] },
+      "inline comment and a multiline value",
+    ],
+    [
+      "a multiline value the editor cannot store",
+      "status: active",
+      { goal: "  first\nsecond" },
+      "would be invalid YAML",
+    ],
+  ])(
+    "refuses %s as unsupported_edit when read_note reports no frontmatter error",
+    async (_name, block, set, unsupported) => {
+      vault = makeTmpVault();
+      const rel = "1-Projects/Example Project/_project.md";
+      const file = path.join(vault.path, rel);
+      const original = `---\n${block}\n---\nBody\n`;
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, original);
+      const { request, close } = await connectClient(vault.path);
+
+      const read = await request("tools/call", {
+        name: "read_note",
+        arguments: { path: rel },
+      });
+      expect(read.result?.isError).toBeFalsy();
+      expect(
+        (read.result?.structuredContent as { frontmatterError?: string }).frontmatterError,
+      ).toBeUndefined();
+
+      const res = await request("tools/call", {
+        name: "update_frontmatter",
+        arguments: { path: rel, set },
+      });
+      const receipt = receiptOf(res);
+      expect(res.result?.isError).toBe(true);
+      expect(receipt).toMatchObject({
+        ok: false,
+        reason: "unsupported_edit",
+        path: rel,
+      });
+      if (receipt.ok) return;
+      expect(receipt.reason).not.toBe("invalid_frontmatter");
+      expect(receipt.message).toContain(unsupported);
+      expect(receipt.message).toContain("left unchanged");
+      expect(JSON.stringify(res.result)).not.toContain(vault.path);
+      expect(readFileSync(file, "utf8")).toBe(original);
+      await close();
+    },
+  );
+
+  it.each([
+    ["broken YAML", "status: [active"],
+    ["duplicate keys", "status: active\nstatus: waiting"],
+  ])("refuses %s as invalid_frontmatter and leaves the file unchanged", async (_name, block) => {
+    vault = makeTmpVault();
+    const rel = "1-Projects/Example Project/_project.md";
+    const file = path.join(vault.path, rel);
+    const original = `---\n${block}\n---\nBody\n`;
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, original);
+    const { request, close } = await connectClient(vault.path);
+    const res = await request("tools/call", {
+      name: "update_frontmatter",
+      arguments: { path: rel, set: { status: "done" } },
+    });
+    expect(res.result?.isError).toBe(true);
+    expect(receiptOf(res)).toMatchObject({
+      ok: false,
+      reason: "invalid_frontmatter",
+      path: rel,
+    });
+    expect(readFileSync(file, "utf8")).toBe(original);
+    await close();
+  });
+
+  it.each([
+    ["Intro", "Intro"],
+    ["[a, b]", "[a, b]"],
+    ["a - a list", "- a"],
+    ["only |", "|"],
+    ["only >", ">"],
+  ])("refuses a block that is %s as invalid_frontmatter and leaves the file unchanged", async (_name, block) => {
+    vault = makeTmpVault();
+    const rel = "1-Projects/Example Project/_project.md";
+    const file = path.join(vault.path, rel);
+    const original = `---\n${block}\n---\nBody\n`;
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, original);
+    const { request, close } = await connectClient(vault.path);
+
+    const read = await request("tools/call", {
+      name: "read_note",
+      arguments: { path: rel },
+    });
+    expect(
+      (read.result?.structuredContent as { frontmatterError?: string }).frontmatterError,
+    ).toBeDefined();
+
+    const res = await request("tools/call", {
+      name: "update_frontmatter",
+      arguments: { path: rel, set: { status: "waiting" } },
+    });
+    expect(res.result?.isError).toBe(true);
+    expect(receiptOf(res)).toMatchObject({
+      ok: false,
+      reason: "invalid_frontmatter",
+      path: rel,
+    });
+    expect(readFileSync(file, "utf8")).toBe(original);
+    await close();
+  });
+
+  it("does not return invalid_frontmatter when read_note reports no frontmatter error", async () => {
+    vault = makeTmpVault();
+    const rel = "1-Projects/Example Project/_project.md";
+    const file = path.join(vault.path, rel);
+    mkdirSync(path.dirname(file), { recursive: true });
+    const { request, close } = await connectClient(vault.path);
+    const cases: { block: string; set: Record<string, unknown> }[] = [
+      { block: "{status: active, area: x}", set: { status: "waiting" } },
+      { block: "tags: x # note", set: { tags: ["a", "b"] } },
+      { block: "status: active", set: { goal: "  first\nsecond" } },
+    ];
+    for (const testCase of cases) {
+      const original = `---\n${testCase.block}\n---\nBody\n`;
+      writeFileSync(file, original);
+      const read = await request("tools/call", {
+        name: "read_note",
+        arguments: { path: rel },
+      });
+      expect(
+        (read.result?.structuredContent as { frontmatterError?: string }).frontmatterError,
+      ).toBeUndefined();
+      const res = await request("tools/call", {
+        name: "update_frontmatter",
+        arguments: { path: rel, set: testCase.set },
+      });
+      expect(res.result?.isError).toBe(true);
+      expect(receiptOf(res)).toMatchObject({ ok: false, reason: "unsupported_edit" });
+      expect(readFileSync(file, "utf8")).toBe(original);
+    }
+    await close();
+  });
+
   it("still sets a key when the block is empty, only a comment, or ends in an empty | value", async () => {
     vault = makeTmpVault();
     const rel = "note.md";

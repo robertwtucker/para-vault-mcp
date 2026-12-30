@@ -14,6 +14,7 @@ export type RefusalReason =
   | "write_failed"
   | "version_conflict"
   | "invalid_frontmatter"
+  | "unsupported_edit"
   | "heading_not_found"
   | "duplicate_heading"
   | "match_not_found"

@@ -119,6 +119,7 @@ const REASONS: {
     write_failed: true,
     version_conflict: true,
     invalid_frontmatter: true,
+    unsupported_edit: true,
   },
   edit_section: {
     invalid_input: true,

@@ -130,19 +130,27 @@ describe("editFrontmatter", () => {
 
   it("refuses a flow mapping that puts several keys on one line", () => {
     const raw = "---\n{a: 1, b: 2}\n---\nbody\n";
-    expect(edit(raw, { a: 3 })).toMatchObject({ ok: false, reason: "invalid_frontmatter" });
-    expect(edit(raw, {}, ["b"])).toMatchObject({ ok: false, reason: "invalid_frontmatter" });
+    expect(edit(raw, { a: 3 })).toMatchObject({ ok: false, reason: "unsupported_edit" });
+    expect(edit(raw, {}, ["b"])).toMatchObject({ ok: false, reason: "unsupported_edit" });
+  });
+
+  it("refuses a flow sequence that is not a set of keys as invalid_frontmatter", () => {
+    const raw = "---\n[a, b]\n---\nbody\n";
+    expect(edit(raw, { status: "active" })).toMatchObject({
+      ok: false,
+      reason: "invalid_frontmatter",
+    });
   });
 
   it("refuses replacing a commented key when either value spans multiple lines", () => {
     const raw = "---\nnotes: | # keep\n  line one\n  line two\nstatus: active\n---\nbody\n";
     expect(edit(raw, { notes: "short" })).toMatchObject({
       ok: false,
-      reason: "invalid_frontmatter",
+      reason: "unsupported_edit",
     });
     expect(edit("---\nstatus: active # keep\n---\n", { status: "line\nbreak" })).toMatchObject({
       ok: false,
-      reason: "invalid_frontmatter",
+      reason: "unsupported_edit",
     });
   });
 
