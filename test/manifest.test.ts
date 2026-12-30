@@ -46,6 +46,13 @@ describe("manifest.json", () => {
   it("lists exactly the tools the server registers", () =>
     expect(manifest.tools.map((t: { name: string }) => t.name).sort()).toEqual(server.listToolNames().sort()));
 
+  it("says capture prepends, and that notes can be read and edited", () => {
+    const capture = manifest.tools.find((t: { name: string }) => t.name === "capture");
+    expect(capture.description).toMatch(/prepend/i);
+    expect(capture.description).not.toMatch(/\bappend/i);
+    expect(manifest.long_description).toMatch(/read and edit notes/i);
+  });
+
   it("ships a 512x512 RGBA PNG icon", () => {
     expect(manifest.icon).toBe("assets/logo.png");
     const png = readFileSync(path.join(REPO, manifest.icon));
