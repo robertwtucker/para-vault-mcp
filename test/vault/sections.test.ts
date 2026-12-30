@@ -112,6 +112,11 @@ describe("findAtxHeadings", () => {
     const raw = ["````", "## Hidden", "```", "## Still hidden", "````", "## Visible", ""].join("\n");
     expect(findAtxHeadings(raw, 0).map((h) => h.title)).toEqual(["Visible"]);
   });
+
+  it("ignores heading-like lines inside a closed HTML comment", () => {
+    const raw = ["## Real", "<!--", "## Hidden", "-->", "## After", ""].join("\n");
+    expect(findAtxHeadings(raw, 0).map((h) => h.title)).toEqual(["Real", "After"]);
+  });
 });
 
 describe("locateSection", () => {
