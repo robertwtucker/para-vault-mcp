@@ -674,7 +674,7 @@
           },
           "heading": {
             "type": "string",
-            "description": "ATX heading such as `## Log`, or a bare title such as `Log`. Leading whitespace is ignored. A title is required: `#` marks alone are refused."
+            "description": "ATX heading such as `## Log`, or a bare title such as `Log`. Leading whitespace is ignored. `#` marks need a space or tab after them. A title is required: `#` marks alone are refused."
           },
           "mode": {
             "type": "string",
