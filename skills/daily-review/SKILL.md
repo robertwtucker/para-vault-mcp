@@ -5,7 +5,7 @@ description: Run a daily review of a PARA-method Obsidian vault through the para
 
 # Daily review
 
-Run the review with the para-vault tools. Read first, report what you find, and write to the vault only when the user says to.
+Run the review with the para-vault tools. Use this server's tools for the vault reads and edits those tools support, instead of writing scripts or shell commands. Read first, report what you find, and write to the vault only when the user says to.
 
 ## 1. Open with the vault's state
 
@@ -55,8 +55,7 @@ Write only on the user's say-so:
 
 - `log_work` adds a line to today's Work Log.
 - `capture` adds an idea, URL, or note to today's Captures.
-
-Neither tool edits project files. If a project's next action changes, tell the user so they can update it.
+- `update_frontmatter` can change a project's next action when the user asks. Use the note's key, `next-action`.
 
 ## Field reference
 
