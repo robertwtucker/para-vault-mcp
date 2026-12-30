@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG } from "../../src/vault/config.js";
 import { makeTmpVault } from "../helpers/tmp-vault.js";
 import { dailyNotePath } from "../../src/vault/daily.js";
 import { connectClient } from "../helpers/in-memory-client.js";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 describe("captureTool", () => {
@@ -115,9 +115,9 @@ describe("capture over tools/call", () => {
       "## Captures\n<!-- ideas -->\n\n- two\n- one\n\n## Work Log\n",
     ],
     ["a subheading", "## Captures\n\n### Sub\n- one\n", "## Captures\n\n- two\n### Sub\n- one\n"],
-    ["an empty section", "## Captures\n\n## Work Log\n", "## Captures\n\n- two\n## Work Log\n"],
+    ["an empty section", "## Captures\n\n## Work Log\n", "## Captures\n- two\n\n## Work Log\n"],
     ["an empty section with no blank line", "## Captures\n## Work Log\n", "## Captures\n- two\n## Work Log\n"],
-    ["an empty last section", "# Day\n## Captures\n", "# Day\n## Captures\n\n- two"],
+    ["an empty last section", "# Day\n## Captures\n", "# Day\n## Captures\n- two\n"],
     ["an empty last section with no final line break", "# Day\n## Captures", "# Day\n## Captures\n- two"],
     ["no final line break", "# Day\n## Captures\n- one", "# Day\n## Captures\n- two\n- one"],
     ["no Captures section", "# Day\n", "# Day\n\n## Captures\n- two\n"],
@@ -132,10 +132,10 @@ describe("capture over tools/call", () => {
       "# Day\r\n## Captures\n- two\r\n- one\n\r\n## Work Log\n",
     );
     expect((await captureTo("# Day\r\n## Captures\r\n\n## Work Log\n", "two")).text).toBe(
-      "# Day\r\n## Captures\r\n\n- two\r\n## Work Log\n",
+      "# Day\r\n## Captures\r\n- two\r\n\n## Work Log\n",
     );
     expect((await captureTo("# Day\n## Captures\r\n\r\n## Work Log\r\n", "two")).text).toBe(
-      "# Day\n## Captures\r\n\r\n- two\n## Work Log\r\n",
+      "# Day\n## Captures\r\n- two\n\r\n## Work Log\r\n",
     );
   });
 
@@ -153,24 +153,24 @@ describe("capture over tools/call", () => {
     [
       "an empty section",
       "## Captures (today)\n\n## Work Log\n",
-      "## Captures (today)\n\n- one\n## Work Log\n",
+      "## Captures (today)\n- one\n\n## Work Log\n",
     ],
-    ["a closing mark", "## Captures ##\n\n## Work Log\n", "## Captures ##\n\n- one\n## Work Log\n"],
-    ["a tag", "## Captures #inbox\n\n## Work Log\n", "## Captures #inbox\n\n- one\n## Work Log\n"],
-    ["a colon", "## Captures: ideas\n\n## Work Log\n", "## Captures: ideas\n\n- one\n## Work Log\n"],
-    ["a hyphen", "## Captures- ideas\n\n## Work Log\n", "## Captures- ideas\n\n- one\n## Work Log\n"],
+    ["a closing mark", "## Captures ##\n\n## Work Log\n", "## Captures ##\n- one\n\n## Work Log\n"],
+    ["a tag", "## Captures #inbox\n\n## Work Log\n", "## Captures #inbox\n- one\n\n## Work Log\n"],
+    ["a colon", "## Captures: ideas\n\n## Work Log\n", "## Captures: ideas\n- one\n\n## Work Log\n"],
+    ["a hyphen", "## Captures- ideas\n\n## Work Log\n", "## Captures- ideas\n- one\n\n## Work Log\n"],
     [
       "a hyphen, in a section with an entry",
       "## Captures- ideas\n- old\n\n## Work Log\n",
       "## Captures- ideas\n- one\n- old\n\n## Work Log\n",
     ],
-    ["a star", "## Captures* ideas\n\n## Work Log\n", "## Captures* ideas\n\n- one\n## Work Log\n"],
+    ["a star", "## Captures* ideas\n\n## Work Log\n", "## Captures* ideas\n- one\n\n## Work Log\n"],
     [
       "three marks and a subheading",
       "## Captures### ideas\n\n### Sub\n",
       "## Captures### ideas\n\n- one\n### Sub\n",
     ],
-    ["a longer word", "## CapturesOld\n\n## Work Log\n", "## CapturesOld\n\n- one\n## Work Log\n"],
+    ["a longer word", "## CapturesOld\n\n## Work Log\n", "## CapturesOld\n- one\n\n## Work Log\n"],
     [
       "no blank line before the next heading",
       "## Captures (today)\n## Work Log\n",
@@ -179,19 +179,19 @@ describe("capture over tools/call", () => {
     [
       "only a paragraph",
       "## Captures (today)\nSome text.\n\n## Work Log\n",
-      "## Captures (today)\n- one\nSome text.\n\n## Work Log\n",
+      "## Captures (today)\n- one\n\nSome text.\n\n## Work Log\n",
     ],
     [
       "only a comment",
       "## Captures (today)\n<!-- ideas -->\n\n## Work Log\n",
-      "## Captures (today)\n<!-- ideas -->\n\n- one\n## Work Log\n",
+      "## Captures (today)\n<!-- ideas -->\n- one\n\n## Work Log\n",
     ],
-    ["the last line of the note", "# Day\n## Captures (today)\n", "# Day\n## Captures (today)\n\n- one"],
+    ["the last line of the note", "# Day\n## Captures (today)\n", "# Day\n## Captures (today)\n- one\n"],
     ["no final line break", "# Day\n## Captures (today)", "# Day\n## Captures (today)\n- one"],
     [
       "a sentence with the section name before the heading",
       "Notes go under ## Captures every day.\n\n## Captures\n",
-      "Notes go under ## Captures every day.\n\n- one\n## Captures\n",
+      "Notes go under ## Captures every day.\n- one\n\n## Captures\n",
     ],
   ])("keeps the heading line whole when text follows the name: %s", async (_name, before, after) => {
     const second = after.replace("- one", "- two\n- one");
@@ -210,6 +210,183 @@ describe("capture over tools/call", () => {
     const res = await client.request("tools/call", { name: "capture", arguments: { content: "one" } });
     expect(res.result?.structuredContent).toMatchObject({ ok: true, createdDailyNote: true });
     const text = readFileSync(dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG), "utf8");
-    expect(text).toMatch(/^# \d{4}-\d{2}-\d{2}\n\n## Captures \(today\)\n\n- one\n## Work Log\n$/);
+    expect(text).toMatch(/^# \d{4}-\d{2}-\d{2}\n\n## Captures \(today\)\n- one\n\n## Work Log\n$/);
+  });
+
+  it.each([
+    [
+      "a comment of several lines",
+      "## Captures\n<!--\nQuick thoughts,\nprocess during review\n-->\n\n## Work Log\n",
+      "## Captures\n<!--\nQuick thoughts,\nprocess during review\n-->\n- Example idea\n\n## Work Log\n",
+    ],
+    [
+      "text that starts on the comment line",
+      "## Captures\n<!-- Quick thoughts,\nprocess during review\n-->\n\n## Work Log\n",
+      "## Captures\n<!-- Quick thoughts,\nprocess during review\n-->\n- Example idea\n\n## Work Log\n",
+    ],
+    [
+      "a list line inside a comment, with a real entry below",
+      "## Captures\n<!--\n- hidden\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\n- hidden\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a list line inside a comment, with no real entry",
+      "## Captures\n<!--\n- hidden\n-->\n\n## Work Log\n",
+      "## Captures\n<!--\n- hidden\n-->\n- Example idea\n\n## Work Log\n",
+    ],
+    [
+      "a ## line inside a closed comment, with no real entry",
+      "## Captures\n<!--\n## not a heading\n-->\n\n## Work Log\n",
+      "## Captures\n<!--\n## not a heading\n-->\n- Example idea\n\n## Work Log\n",
+    ],
+    [
+      "a ## line inside a closed comment, with a real entry below",
+      "## Captures\n<!--\n## not a heading\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\n## not a heading\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a list line inside a backtick code block",
+      "## Captures\n```md\n- code\n```\n- one\n",
+      "## Captures\n```md\n- code\n```\n- Example idea\n- one\n",
+    ],
+    [
+      "a ## line inside a closed fence",
+      "## Captures\n```\n## not a heading\n- code\n```\n- one\n",
+      "## Captures\n```\n## not a heading\n- code\n```\n- Example idea\n- one\n",
+    ],
+    [
+      "a list line inside a tilde code block",
+      "## Captures\n~~~md\n- code\n~~~\n- one\n",
+      "## Captures\n~~~md\n- code\n~~~\n- Example idea\n- one\n",
+    ],
+    [
+      "a longer backtick fence, with no entry yet",
+      "## Captures\n````\n- code\n````\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\n````\n- code\n````\n\n## Work Log\n",
+    ],
+    [
+      "two blank lines in an empty section",
+      "## Captures\n\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\n\n## Work Log\n",
+    ],
+    [
+      "a paragraph and no entry yet",
+      "## Captures\nCall the dentist this week.\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\nCall the dentist this week.\n\n## Work Log\n",
+    ],
+    [
+      "a paragraph after a one-line comment",
+      "## Captures\n<!-- ideas -->\nCall the dentist this week.\n\n## Work Log\n",
+      "## Captures\n<!-- ideas -->\n- Example idea\n\nCall the dentist this week.\n\n## Work Log\n",
+    ],
+    [
+      "a paragraph after a comment of several lines",
+      "## Captures\n<!--\nideas\n-->\nCall the dentist this week.\n\n## Work Log\n",
+      "## Captures\n<!--\nideas\n-->\n- Example idea\n\nCall the dentist this week.\n\n## Work Log\n",
+    ],
+    [
+      "a table",
+      "## Captures\n| a | b |\n| --- | --- |\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\n| a | b |\n| --- | --- |\n\n## Work Log\n",
+    ],
+    [
+      "a quote",
+      "## Captures\n> quoted\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\n> quoted\n\n## Work Log\n",
+    ],
+    [
+      "a code block with no list line",
+      "## Captures\n```\ncode\n```\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\n```\ncode\n```\n\n## Work Log\n",
+    ],
+    [
+      "HTML",
+      "## Captures\n<div>block</div>\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\n<div>block</div>\n\n## Work Log\n",
+    ],
+    [
+      "a blank line already before the paragraph",
+      "## Captures\n\nCall the dentist this week.\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\nCall the dentist this week.\n\n## Work Log\n",
+    ],
+    [
+      "text above an existing entry",
+      "## Captures\nIntro.\n- one\n\n## Work Log\n",
+      "## Captures\nIntro.\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "text on the last line of the note",
+      "## Captures\nCall the dentist this week.",
+      "## Captures\n- Example idea\n\nCall the dentist this week.",
+    ],
+    [
+      "text on the last line, with a final line break",
+      "## Captures\nCall the dentist this week.\n",
+      "## Captures\n- Example idea\n\nCall the dentist this week.\n",
+    ],
+  ])("places the first entry: %s", async (_name, before, after) => {
+    for (const eol of ["\n", "\r\n"]) {
+      expect((await captureTo(before.replaceAll("\n", eol), "Example idea")).text).toBe(after.replaceAll("\n", eol));
+    }
+  });
+
+  it("puts a second capture directly above the first, with no extra blank line", async () => {
+    const first = (
+      await captureTo("## Captures\nCall the dentist this week.\n\n## Work Log\n", "Example idea")
+    ).text;
+    expect(first).toBe("## Captures\n- Example idea\n\nCall the dentist this week.\n\n## Work Log\n");
+    expect((await captureTo(first, "Second idea")).text).toBe(
+      "## Captures\n- Second idea\n- Example idea\n\nCall the dentist this week.\n\n## Work Log\n",
+    );
+  });
+
+  it("leaves the receipt line and bytes without the added blank line", async () => {
+    const { receipt } = await captureTo("## Captures\nCall the dentist this week.\n", "Example idea");
+    expect(receipt).toMatchObject({
+      line: "- Example idea",
+      bytes: Buffer.byteLength("- Example idea"),
+    });
+  });
+
+  it("keeps the blank lines before Work Log on the first capture of a new built-in note", async () => {
+    rmSync(path.join(vault.path, DEFAULT_CONFIG.dailyNoteTemplate));
+    const res = await client.request("tools/call", { name: "capture", arguments: { content: "Example idea" } });
+    expect(res.result?.structuredContent).toMatchObject({ ok: true, createdDailyNote: true });
+    const text = readFileSync(dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG), "utf8");
+    expect(text).toContain("## Captures\n- Example idea\n\n## Work Log\n");
+  });
+
+  it("puts the first capture of a new template note right after the Captures comment", async () => {
+    const res = await client.request("tools/call", { name: "capture", arguments: { content: "Example idea" } });
+    expect(res.result?.structuredContent).toMatchObject({ ok: true, createdDailyNote: true });
+    const text = readFileSync(dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG), "utf8");
+    expect(text).toContain(
+      "## Captures\n<!-- Quick thoughts, ideas, links — process during review -->\n- Example idea\n\n\n## Work Log\n",
+    );
+  });
+
+  it.each([
+    [
+      "an unclosed comment",
+      "## Captures\n<!--\nQuick thoughts\n\n## Work Log\n",
+    ],
+    [
+      "an unclosed code block",
+      "## Captures\n```md\n- code\n\n## Work Log\n",
+    ],
+    [
+      "a comment that starts partway through a line and runs on",
+      "## Captures\nSee <!--\nstill open\n-->\n\n## Work Log\n",
+    ],
+  ])("refuses %s and leaves the note unchanged", async (_name, note) => {
+    const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, note);
+    const res = await client.request("tools/call", { name: "capture", arguments: { content: "Example idea" } });
+    expect(res.result?.isError).toBe(true);
+    const receipt = WRITE_TOOL_OUTPUT_SCHEMA.parse(res.result?.structuredContent);
+    expect(receipt).toMatchObject({ ok: false, reason: "unsupported_edit" });
+    if (!receipt.ok) expect(receipt.message.length).toBeGreaterThan(0);
+    expect(readFileSync(file, "utf8")).toBe(note);
   });
 });

@@ -107,7 +107,13 @@ const REASONS: {
   patch_note: ReasonsOf<typeof patchNoteTool>;
   next_action: ReasonsOf<typeof nextActionTool>;
 } = {
-  capture: { too_large: true, invalid_encoding: true, unreadable: true, write_failed: true },
+  capture: {
+    too_large: true,
+    invalid_encoding: true,
+    unreadable: true,
+    unsupported_edit: true,
+    write_failed: true,
+  },
   log_work: { too_large: true, invalid_encoding: true, unreadable: true, write_failed: true },
   read_note: { invalid_path: true, not_found: true, unreadable: true },
   update_frontmatter: {
