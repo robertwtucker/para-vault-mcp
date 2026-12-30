@@ -662,7 +662,7 @@
     },
     {
       "name": "edit_section",
-      "description": "Append, prepend, or replace Markdown under a heading in an existing vault note. Returns the heading it edited, such as `## Log`, whether this call added that heading, the mode, and the new sha256 version. The returned heading can be passed back as `heading` without `level`. Does not create notes. Refusals set isError. Refusal reasons: invalid_input, invalid_path, not_found, unreadable, invalid_encoding, write_failed, version_conflict, heading_not_found, duplicate_heading. Treat an unknown reason as a general refusal.",
+      "description": "Append, prepend, or replace Markdown under a heading in an existing vault note. A heading with no title, such as `##`, ends a section and cannot be the heading a call edits. Returns the heading it edited, such as `## Log`, whether this call added that heading, the mode, and the new sha256 version. The returned heading can be passed back as `heading` without `level`. Does not create notes. Refusals set isError. Refusal reasons: invalid_input, invalid_path, not_found, unreadable, invalid_encoding, write_failed, version_conflict, heading_not_found, duplicate_heading. Treat an unknown reason as a general refusal.",
       "inputSchema": {
         "type": "object",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
