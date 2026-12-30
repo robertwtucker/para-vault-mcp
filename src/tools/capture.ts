@@ -4,14 +4,13 @@
  */
 import { z } from "zod";
 import {
-  InvalidEncodingError,
   dailyNotePath,
   prependToSectionList,
   toVaultRelative,
   type SectionWriteResult,
 } from "../vault/daily.js";
 import type { VaultConfig } from "../vault/config.js";
-import { errorMessage } from "../vault/note-io.js";
+import { dailyWriteRefusal } from "./daily-write.js";
 import {
   WRITE_TOOL_OUTPUT_SCHEMA,
   receiptResult,
@@ -37,7 +36,7 @@ export const captureTool = {
   name: "capture" as const,
   description:
     "Capture an idea, URL, or quick note into today's daily-note Captures section for later processing. " +
-    refusalNote(["too_large", "invalid_encoding", "write_failed"]),
+    refusalNote(["too_large", "invalid_encoding", "unreadable", "write_failed"]),
   inputSchema: captureInputSchema,
   outputSchema: WRITE_TOOL_OUTPUT_SCHEMA,
   async handler(args: z.infer<typeof inputObjectSchema>, vaultPath: string, config: VaultConfig) {
@@ -56,20 +55,7 @@ export const captureTool = {
     try {
       written = await prependToSectionList(vaultPath, date, config.captureSection, line, config);
     } catch (e) {
-      if (e instanceof InvalidEncodingError) {
-        return refusalResult({
-          ok: false as const,
-          reason: "invalid_encoding" as const,
-          message: e.message,
-          path: notePath,
-        });
-      }
-      return refusalResult({
-        ok: false as const,
-        reason: "write_failed" as const,
-        message: `Write failed: ${errorMessage(e)}`,
-        path: notePath,
-      });
+      return dailyWriteRefusal(e, notePath);
     }
     const receipt: WriteReceiptSuccess = {
       ok: true,
