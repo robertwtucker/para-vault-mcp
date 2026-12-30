@@ -250,6 +250,16 @@ describe("capture over tools/call", () => {
       "## Captures\n<!--\n## Work Log\n-->\n- Example idea\n- one\n\n## Work Log\n",
     ],
     [
+      "a ## Notes line inside a closed comment",
+      "## Captures\n<!--\n## Notes\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\n## Notes\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a ## Notes line inside a closed comment, after another comment line",
+      "## Captures\n<!--\nthoughts\n## Notes\n-->\n- one\n\n## Work Log\n",
+      "## Captures\n<!--\nthoughts\n## Notes\n-->\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
       "a list line inside a backtick code block",
       "## Captures\n```md\n- code\n```\n- one\n",
       "## Captures\n```md\n- code\n```\n- Example idea\n- one\n",
@@ -263,6 +273,11 @@ describe("capture over tools/call", () => {
       "a ## line inside a closed fence, with Work Log after the fence",
       "## Captures\n```\n## not a heading\n- code\n```\n- one\n\n## Work Log\n",
       "## Captures\n```\n## not a heading\n- code\n```\n- Example idea\n- one\n\n## Work Log\n",
+    ],
+    [
+      "a ## line inside a closed fence, with Work Log right after the fence",
+      "## Captures\n```\n## not a heading\n- code\n```\n\n## Work Log\n",
+      "## Captures\n- Example idea\n\n```\n## not a heading\n- code\n```\n\n## Work Log\n",
     ],
     [
       "a list line inside a tilde code block",
@@ -411,6 +426,50 @@ describe("capture over tools/call", () => {
     [
       "an unclosed fence whose closer is in Work Log before End-of-Day",
       "## Captures\n```\nstill open\n\n## Work Log\n```\n\n## End-of-Day Check\n",
+    ],
+    [
+      "an open comment closed after ## Notes",
+      "## Captures\n<!--\nstill open\n\n## Notes\nnotes -->\n\n## Work Log\n",
+    ],
+    [
+      "an open comment followed by ## work log",
+      "## Captures\n<!--\nstill open\n\n## work log\nnotes -->\n",
+    ],
+    [
+      "a closer on the heading line",
+      "## Captures\n<!--\nstill open\n## Work Log -->\n- logged\n",
+    ],
+    [
+      "a closer on a Notes heading line",
+      "## Captures\n<!--\nstill open\n## Notes -->\n- kept\n",
+    ],
+    [
+      "an open fence closed after ## Notes",
+      "## Captures\n```\nstill open\n\n## Notes\n```\n\n## Work Log\n",
+    ],
+    [
+      "an open comment closed after ## Notes with no later heading",
+      "## Captures\n<!--\nstill open\n\n## Notes\nnotes -->\n",
+    ],
+    [
+      "a bare closer after ## Notes",
+      "## Captures\n<!--\nstill open\n\n## Notes\n-->\n\n## Work Log\n",
+    ],
+    [
+      "an open comment closed after ## Notes with no blank line",
+      "## Captures\n<!--\nstill open\n## Notes\nnotes -->\n\n## Work Log\n",
+    ],
+    [
+      "an open fence closed after ## Notes with no blank line",
+      "## Captures\n```\nstill open\n## Notes\n```\n\n## Work Log\n",
+    ],
+    [
+      "an open comment closed after ## Notes, with CRLF",
+      "## Captures\r\n<!--\r\nstill open\r\n\r\n## Notes\r\nnotes -->\r\n\r\n## Work Log\r\n",
+    ],
+    [
+      "an open tilde fence closed after ## Notes",
+      "## Captures\n~~~\nstill open\n\n## Notes\n~~~\n\n## Work Log\n",
     ],
   ])("refuses %s and leaves the note unchanged", async (_name, note) => {
     const file = dailyNotePath(vault.path, new Date(), DEFAULT_CONFIG);
