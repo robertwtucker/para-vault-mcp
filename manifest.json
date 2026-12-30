@@ -4,7 +4,7 @@
   "display_name": "PARA Vault",
   "version": "0.8.0",
   "description": "MCP server exposing a PARA-method Obsidian vault as structured tools.",
-  "long_description": "PARA organizes your notes into Projects, Areas, Resources and an Archive, with a daily note for what you did each day. This extension lets Claude read your active projects and their next actions, and write captures and work-log entries to today's note, so it starts each conversation knowing where your work stands.",
+  "long_description": "PARA organizes your notes into Projects, Areas, Resources and an Archive, with a daily note for what you did each day. This extension lets Claude read your active projects and their next actions, read and edit notes, and write captures and work-log entries to today's note, so it starts each conversation knowing where your work stands.",
   "author": {
     "name": "Robert Tucker",
     "url": "https://github.com/robertwtucker"
@@ -40,7 +40,7 @@
     },
     {
       "name": "capture",
-      "description": "Append an idea, URL or note to today's daily-note Captures section."
+      "description": "Prepend an idea, URL or note to today's daily-note Captures section."
     },
     {
       "name": "log_work",
