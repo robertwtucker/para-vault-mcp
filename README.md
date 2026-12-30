@@ -253,6 +253,10 @@ projects-folder: Projects
 
 Any unspecified key keeps its default. Folder paths must resolve inside the vault — values that escape `OBSIDIAN_VAULT_PATH` are rejected at startup.
 
+`capture-section` and `work-log-section` must each be a non-empty string. Spaces around the name are trimmed. A `#` may appear later in the name, but the name must not start with `#`, and must not contain a line break or a tab. Any other value stops the server at startup.
+
+The conventions file may use these keys: `capture-section`, `work-log-section`, `end-of-day-check-section`, `daily-notes-folder`, `inbox-folder` and `projects-folder`. `created` and `updated` are allowed and ignored. Any other key stops the server at startup, and the error names the key. A missing file, or a missing key, uses the default.
+
 **Obsidian Daily Notes settings** (`.obsidian/daily-notes.json`) take precedence over `daily-notes-folder` for where notes are written, and also supply the filename format and template path. When that file is missing or the core Daily Notes plugin is disabled, the conventions folder key and the built-in defaults (`yyyy-MM-dd`, `Templates/Daily Note.md`) apply. Nested formats such as `YYYY/MM/DD` are supported; unsupported moment tokens fail with a clear error. Core template placeholders `{{date}}`, `{{time}}`, `{{title}}`, and `{{date:…}}` / `{{time:…}}` are expanded; Templater tags are not.
 
 ## Development
