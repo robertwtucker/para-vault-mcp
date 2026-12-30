@@ -1,5 +1,9 @@
 # para-vault-mcp
 
+![GitHub package.json version](https://img.shields.io/github/package-json/v/robertwtucker/para-vault-mcp?style=flat-square&link=.%2FCHANGELOG.md)
+![MCP SDK](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Frobertwtucker%2Fpara-vault-mcp%2Frefs%2Fheads%2Fmain%2Fpackage.json&query=%24.dependencies%5B'%40modelcontextprotocol%2Fserver'%5D&style=flat-square&logo=modelcontextprotocol&label=SDK)
+![GitHub License](https://img.shields.io/github/license/robertwtucker/para-vault-mcp?style=flat-square&link=./LICENSE)
+![NPM Version](https://img.shields.io/npm/v/%40robertwtucker%2Fpara-vault-mcp?style=flat-square&logo=npm&link=https%3A%2F%2Fwww.npmjs.com%2Fpackage%2F%40robertwtucker%2Fpara-vault-mcp)
 [![para-vault-mcp MCP server](https://glama.ai/mcp/servers/robertwtucker/para-vault-mcp/badges/score.svg)](https://glama.ai/mcp/servers/robertwtucker/para-vault-mcp)
 
 An [MCP](https://modelcontextprotocol.io) server that exposes a [PARA-method](https://fortelabs.com/blog/para/) [Obsidian](https://obsidian.md) vault as structured tools — so an agent can find your active projects, surface their next actions, read and edit notes, and write to your daily note without you copy-pasting markdown.
