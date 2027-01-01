@@ -42,7 +42,7 @@ export function buildServer(
     {
       name: "para-vault-mcp",
       title: "PARA Vault",
-      version: "0.8.0",
+      version: "0.9.0",
       websiteUrl: "https://github.com/robertwtucker/para-vault-mcp",
     },
     { instructions: SERVER_INSTRUCTIONS, extensions: options?.skills ? [options.skills] : [] },

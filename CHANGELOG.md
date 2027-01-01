@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-31
+
+v0.9 lets Claude read and edit any note in the vault, not just today's daily note. Until now, the server could find a project and add to the daily note, but changing a next action or a project's log needed some other way to reach the files. Four new tools, `read_note`, `update_frontmatter`, `edit_section` and `patch_note`, cover that, so a PARA review can run from a client with no file access of its own. Each edit changes only what was asked for, can refuse to overwrite a note that changed since it was read, and returns a receipt. When a tool can't do what it was asked, it now says why and leaves the note as it was. Some of that is stricter than v0.8: unknown parameters, ambiguous project names, unclear daily-note headings and unknown keys in `_system/PARA-conventions.md` used to be ignored or guessed at and are now refused, and `find_project` paths are relative to the vault. Run `doctor` after upgrading to check your vault.
+
 ### Added
 
 - **`patch_note`.** Replace one exact piece of text in the body of an existing vault-relative Markdown note and return `ok`, `path`, and the new `version`. `find` and `replace` are literal text; an empty `replace` deletes the match. `find` must match exactly once in the body, and zero or several matches (overlapping ones included) are refused with `matchCount`. Frontmatter is never patched: a match found only in the frontmatter, or spanning from it into the body, is refused with a pointer to `update_frontmatter`, and text found in the frontmatter and once in the body changes only the body. Everything outside the match stays byte-identical, including line endings; a note that is not valid UTF-8 is refused with `reason: "invalid_encoding"` and left as it is (#159). Optional `expected_version` refuses a stale write, leaves the file unchanged, and reports the current version. A value that isn't `sha256:` plus 64 lowercase hex digits is refused with `reason: "invalid_input"` and a message that names the format, before the note is read (#160). Out-of-scope paths and missing notes are refused with `isError: true`. Does not create notes (#132).
@@ -25,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Every tool refuses a parameter it does not know.** `find_project`, `next_action`, `capture`, `log_work`, and `daily_review_status` ignored unknown parameters until now, so a misspelled name was dropped and the call could report success without it. All nine tools now return `isError: true` with a plain-text message that names the parameter, such as `Unrecognized key: "expectedVersion"`, and do nothing else. In `tools/list`, each `inputSchema` has `additionalProperties: false`. Calls with only documented parameters behave as before (#157).
 - **`find_project` returns vault-relative paths.** `path` in `projects` and `parseFailures` was the absolute project folder, which the note tools refuse. It is now the vault-relative folder with `/` separators, such as `1-Projects/Example Project`, and `read_note` accepts `<path>/_project.md`. A client that used `path` to open files itself must now join it to the vault path (#158).
 - **`capture` and `log_work` text is the receipt JSON.** Success and refusal each return one text block containing `JSON.stringify(structuredContent)`, replacing the previous human sentences. The refusal `message` carries the readable explanation (#83).
+- **The daily-review skill can update a project's next action.** It uses `update_frontmatter` when the user asks, where it used to tell the user to make the change. It also tells the agent to use this server's tools for vault reads and edits instead of scripts or shell commands (#167).
 
 ### Fixed
 
@@ -42,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`capture` no longer breaks a Captures heading that has text after its name.** With a heading such as `## Captures (today)` and no entry in the section yet, it wrote the entry into the heading line, and the call reported success. The heading now stays as it is, and the entry goes below it. A heading such as `## Captures- ideas` broke even when the section had entries, and now stays whole too. The same goes for a sentence that contains `## Captures` before the heading (#177).
 - **`daily_review_status` no longer shows the absolute vault path when a note cannot be read.** `dailyNoteError` and `dailyNoteBody.error` quoted Node's filesystem message, which holds the full path. They now give the vault-relative path and the error code, such as `Note is unreadable: 0-Inbox/Daily/2026-05-10.md (EACCES)`. `previousDailyNoteBody.error` and `conventionsBody.error` had the same problem and now give the error code (#152).
 - **`find_project` and `next_action` no longer show the absolute vault path when a project or the projects folder cannot be read.** `readError`, and `error` in `parseFailures`, quoted Node's filesystem message, which holds the full path. They now give the error code, such as `EACCES`. When the projects folder itself cannot be read, both tools still fail with `isError: true`, and the message gives the vault-relative folder and the error code, such as `Projects folder is unreadable: 1-Projects (EACCES)` (#158).
+- **`pnpm demo-vault` accepts a leading `--`.** `pnpm demo-vault -- --out <dir>` failed with `Unexpected argument '--out'`. Thanks to [trydavidqix](https://github.com/trydavidqix) (#122, #137).
 
 ## [0.8.0] - 2026-12-24
 
@@ -233,7 +239,8 @@ Initial release — five tools, MIT-licensed, validated end-to-end against a rea
 - Claude Code and Desktop installation instructions in README.
 - PARA vault conventions documented in README.
 
-[Unreleased]: https://github.com/robertwtucker/para-vault-mcp/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/robertwtucker/para-vault-mcp/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.9.0
 [0.8.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.8.0
 [0.7.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.7.0
 [0.6.0]: https://github.com/robertwtucker/para-vault-mcp/releases/tag/v0.6.0
